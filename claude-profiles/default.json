@@ -277,5 +277,6 @@
   "fileCheckpointingEnabled": false,
   "terminalProgressBarEnabled": false,
   "crossSessionInbound": "refuse",
-  "tipsEnabled": false
+  "tipsEnabled": false,
+  "model": "sonnet"
 }
