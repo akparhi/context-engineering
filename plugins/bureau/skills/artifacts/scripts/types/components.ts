@@ -7,7 +7,7 @@ const Component = z.strictObject({
   id, name: z.string(), role: z.enum(["route", "layout", "component", "data", "wiring"]), does: z.string(), mark: Mark,
   parent: id.optional(), reads: ids.optional(), file: z.string().optional(), serves: ids.optional(),
   shows: id.optional(),                                                            // the component it appears through
-  repo: z.string().optional(),                                                     // a key of the plan's `repos`; `file` is relative to it
+  repo: z.string().optional(),                                                     // the repo's name; `file` is relative to its checkout
 });
 
 const schema = z.strictObject({ components: z.array(Component), note: z.string().optional() });

@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test";
 import { check } from "../../check.ts";
-import { artifact, PLAN, planDir } from "../helpers.ts";
+import { artifactFile } from "../helpers.ts";
 
 const PLAN_MD = "# Holds\n\n## D1 Shelving\n\nThe desk scan shelves a returned copy.\n";
 
 async function findings(data: object) {
-  const report = await check(planDir({ "plan.json": PLAN, "plan.md": PLAN_MD, "artifacts/decisions.json": artifact("decisions", data) }));
-  return [...report.errors, ...report.warnings].filter((f) => f.tier === "type").map((f) => `${f.rule}: ${f.message}`);
+  const report = await check(artifactFile("decisions", data, { "plan.md": PLAN_MD }));
+  return [...report.errors, ...report.warnings].map((f) => `${f.rule}: ${f.message}`);
 }
 
 const shelving = {

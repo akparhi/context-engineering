@@ -1,53 +1,72 @@
-/** `artifacts check <plan-dir>` runs two tiers. The type tier checks each artifact alone: its schema, the files it names, and
- *  its type's own rules. The plan tier checks rules across artifacts, and runs only on artifacts that passed their schema. */
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
-import type { Finding } from "./artifact.ts";
-import { shownText } from "./fileref.ts";
-import { type Artifact, definitionOf, loadPlan, type Plan } from "./plan.ts";
-import { planRules } from "./plan-rules.ts";
+/** `artifacts check <file>` checks one artifact file: its schema, the files it names, and its type's own rules. A file it names
+ *  resolves against the artifact's folder. */
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import type { ArtifactType, Finding } from "./artifact.ts";
+import { artifactReader, shownText } from "./fileref.ts";
+import { isTypeName, TYPES } from "./registry.ts";
 
-export const USAGE = "usage: artifacts check <plan-dir>   (checks each artifact alone, then the rules across them; exits 1 on any error)";
+export const USAGE = "usage: artifacts check <file>   (checks one artifact file; exits 1 on any error)";
 
-export type Report = { artifacts: number; errors: Finding[]; warnings: Finding[] };
+export type Report = { errors: Finding[]; warnings: Finding[] };
 
-async function typeTier(plan: Plan, artifact: Artifact): Promise<Finding[]> {
-  const def = definitionOf(artifact.type);
+const error = (message: string, rule = "schema"): Finding => ({ level: "error", rule, message });
+const MISSING_SERVES = "missing. List the requirement ids it serves, or add `serves: []` if it serves no requirement";
+
+function parse(file: string): { def: ArtifactType; data: unknown } | Finding[] {
+  if (!existsSync(file)) return [error(`${file} does not exist`, "file")];
+  let value: unknown;
+  try {
+    value = JSON.parse(readFileSync(file, "utf8"));
+  } catch (cause) {
+    return [error(`not JSON: ${(cause as Error).message}`)];
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) return [error("an artifact is a JSON object")];
+  const { type, v, ...rest } = value as Record<string, unknown>;
+  if (typeof type !== "string" || !isTypeName(type)) return [error(`type ${JSON.stringify(type)} is not one of ${Object.keys(TYPES).join(", ")}`)];
+  const def = TYPES[type] as ArtifactType;
+  if (v !== def.v) return [error(`v is ${JSON.stringify(v)}, and ${type} is at v ${def.v}`)];
+  const parsed = def.schema.safeParse(rest, { reportInput: true });
+  if (!parsed.success) return parsed.error.issues.map((i) => error(`${i.path.join(".") || "(root)"}: ${
+    i.code === "invalid_type" && i.input === undefined && i.path.at(-1) === "serves" ? MISSING_SERVES : i.message}`));
+  return { def, data: parsed.data };
+}
+
+async function findingsOf(file: string): Promise<Finding[]> {
+  const parsed = parse(file);
+  if (Array.isArray(parsed)) return parsed;
+  const { def, data } = parsed;
+  const read = artifactReader(dirname(file));
   const findings: Finding[] = [];
-  for (const file of def.files?.(artifact.data) ?? []) {
-    if (shownText(plan.read, file) !== null) continue;
-    const missing = plan.read(file.ref) === null;
-    if (missing && file.optional) continue;
-    const message = missing ? `${file.ref} does not exist inside the plan folder` : `${file.ref} has no heading "${file.heading}"`;
-    findings.push({ tier: "type", level: "error", rule: "file", artifact: artifact.id, message });
+  for (const named of def.files?.(data) ?? []) {
+    if (shownText(read, named) !== null) continue;
+    const missing = read(named.ref) === null;
+    if (missing && named.optional) continue;
+    findings.push(error(missing ? `${named.ref} does not exist inside the artifact's folder` : `${named.ref} has no heading "${named.heading}"`, "file"));
   }
-  for (const found of (await def.rules?.(artifact.data, { read: plan.read })) ?? []) {
-    findings.push({ tier: "type", level: found.level ?? "error", rule: found.rule, artifact: artifact.id, message: found.message });
-  }
+  for (const found of (await def.rules?.(data, { read })) ?? []) findings.push({ ...found, level: found.level ?? "error" });
   return findings;
 }
 
-export async function check(planDir: string): Promise<Report> {
-  const { plan, findings } = loadPlan(planDir);
-  for (const artifact of plan.artifacts) findings.push(...(await typeTier(plan, artifact)));
-  findings.push(...(await planRules(plan)));
-  return {
-    artifacts: plan.artifacts.length,
-    errors: findings.filter((f) => f.level === "error"),
-    warnings: findings.filter((f) => f.level === "warning"),
-  };
+export async function check(file: string): Promise<Report> {
+  const findings = await findingsOf(file);
+  return { errors: findings.filter((f) => f.level === "error"), warnings: findings.filter((f) => f.level === "warning") };
 }
 
-const line = (f: Finding) => `${f.level === "error" ? "error" : "warn "} ${f.tier}/${f.rule}${f.artifact ? ` ${f.artifact}` : ""}: ${f.message}`;
+const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
+/** The report's counts, such as "1 error, 2 warnings". */
+export const tally = (r: Report) => `${count(r.errors.length, "error")}, ${count(r.warnings.length, "warning")}`;
+
+export const line = (f: Finding) => `${f.level === "error" ? "error" : "warn "} ${f.rule}: ${f.message}`;
 
 export async function runCheck(args: string[]): Promise<number> {
-  const [dir, ...rest] = args;
-  if (!dir || rest.length > 0) { console.error(USAGE); return 2; }
-  const planDir = resolve(dir);
-  if (!existsSync(planDir)) { console.error(`${planDir} does not exist`); return 2; }
-  const report = await check(planDir);
-  console.log(`check ${planDir}: ${report.artifacts} artifact${report.artifacts === 1 ? "" : "s"}`);
+  const [arg, ...rest] = args;
+  if (!arg || rest.length > 0) { console.error(USAGE); return 2; }
+  const file = resolve(arg);
+  if (existsSync(file) && statSync(file).isDirectory()) { console.error(`${file} is a folder\n${USAGE}`); return 2; }
+  const report = await check(file);
+  console.log(`check ${file}`);
   for (const finding of [...report.errors, ...report.warnings]) console.log(line(finding));
-  console.log(`${report.errors.length} errors, ${report.warnings.length} warnings`);
+  console.log(tally(report));
   return report.errors.length > 0 ? 1 : 0;
 }

@@ -1,11 +1,10 @@
 import { expect, test } from "bun:test";
 import { check } from "../../check.ts";
-import { artifact, PLAN, planDir } from "../helpers.ts";
-
+import { artifactFile } from "../helpers.ts";
 
 async function findings(data: object) {
-  const report = await check(planDir({ "plan.json": PLAN, "artifacts/risks.json": artifact("risks", data) }));
-  return [...report.errors, ...report.warnings].filter((f) => f.tier === "type").map((f) => `${f.rule}: ${f.message}`);
+  const report = await check(artifactFile("risks", data));
+  return [...report.errors, ...report.warnings].map((f) => `${f.rule}: ${f.message}`);
 }
 
 const risk = { id: "K1", title: "The desk lends a held copy", bound: "The printed slip is the guard.", serves: ["R2"] };

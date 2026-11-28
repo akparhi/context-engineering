@@ -24,5 +24,4 @@ function* rules({ rows }: Acceptance): Generator<RuleFinding> {
 export default defineType({
   type: "acceptance", v: 1, schema,
   rules: (data) => [...rules(data)],
-  facts: ({ rows }) => ({ acceptance: rows }),
 });

@@ -2,21 +2,15 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { check } from "../../check.ts";
-import { planReader } from "../../fileref.ts";
-import { artifactRev } from "../../rev.ts";
 import prPlan from "../../types/pr-plan.ts";
-import { artifact, FIXTURE, fixtureData, noFiles, PLAN, planDir as folder } from "../helpers.ts";
+import { artifactFile, FIXTURES, fixtureData } from "../helpers.ts";
 
-const PLAN_MD = readFileSync(join(FIXTURE, "plan.md"), "utf8");
+const PLAN_MD = readFileSync(join(FIXTURES, "plan.md"), "utf8");
 
 const DATA = fixtureData("pr-plan");
 
-function planDir(data: unknown, planMd = PLAN_MD) {
-  return folder({ "plan.json": PLAN, "plan.md": planMd, "artifacts/prs.json": artifact("pr-plan", data as object) });
-}
-
 async function findings(data: unknown) {
-  const report = await check(planDir(data));
+  const report = await check(artifactFile("pr-plan", data as object, { "plan.md": PLAN_MD }));
   return [...report.errors, ...report.warnings].map((f) => `${f.rule}: ${f.message}`);
 }
 
@@ -45,6 +39,21 @@ test("pull requests that merge after each other fail the order rule", async () =
   expect(await findings({ units, prs: [{ ...pr("P1", ["U1", "U2", "U3"]), after: ["P1"] }] })).toEqual(["order: pull requests wait on each other: P1 after P1"]);
 });
 
+test("a unit that waits to start gives a reason, waits name units, and no units wait on each other", async () => {
+  const unit = (id: string, more: object = {}) => ({ id, title: `Unit ${id}`, ...more });
+  const plan = (...units: { id: string }[]) => ({ units, prs: [pr("P1", units.map((u) => u.id))] });
+  expect(await findings(plan(unit("U0"), unit("U1", { mergesAfter: ["U0"] }),
+    unit("U2", { mergesAfter: ["U1"], startsAfter: { units: ["U0"], reason: "U0 is a spike that picks the queue's key." } })))).toEqual([]);
+  expect(await findings(plan(unit("U1", { mergesAfter: ["U9"] }), unit("U2", { startsAfter: { units: ["U1"], reason: " " } })))).toEqual([
+    "ref: unit U1: unit U9 does not exist",
+    "order: unit U2 starts after U1 with no reason. Name the contract that is not fixed yet, or use mergesAfter and start on stubs",
+  ]);
+  expect(await findings(plan(unit("U1", { mergesAfter: ["U3"] }), unit("U2", { mergesAfter: ["U1"] }),
+    unit("U3", { startsAfter: { units: ["U2"], reason: "U2 is a spike." } })))).toEqual([
+    "order: units wait on each other: U1 after U3 after U2 after U1",
+  ]);
+});
+
 test("a unit and a pull request with one id fail the id rule", async () => {
   expect(await findings({ units: [{ id: "X1", title: "Table" }], prs: [pr("X1", ["X1"])] })).toEqual(["id: duplicate id X1: a unit and a pull request"]);
 });
@@ -54,20 +63,4 @@ test("a unit's source must have its heading, and a heading needs a source", asyn
   expect(await findings({ units: [unit], prs: [pr("P1", ["U1"])] })).toEqual(['file: plan.md has no heading "U1 Gone"']);
   expect(await findings({ units: [{ id: "U1", title: "Table", heading: "U1" }], prs: [pr("P1", ["U1"])] }))
     .toEqual(["schema: units.0: a heading names a section of `source`, so it needs a source"]);
-});
-
-test("the rev moves with the text under a unit's heading and not with the rest of the file", () => {
-  const data = prPlan.schema.parse(DATA);
-  const rev = (planMd: string) => artifactRev(data, prPlan.files!(data), planReader(planDir(data, planMd)));
-  const before = rev(PLAN_MD);
-  expect(rev(PLAN_MD.replace("## Grant", "## Grant\n\nOne more sentence."))).toBe(before);
-  expect(rev(PLAN_MD.replace("### U2 Holds endpoints", "### U2 Holds endpoints\n\nOne more sentence."))).not.toBe(before);
-});
-
-test("merges-alone lists each pull request no person merges, and is absent when a person merges them all", () => {
-  const facts = (prs: unknown[]) => prPlan.facts!(prPlan.schema.parse({ units: [], prs }), noFiles);
-  expect(facts([pr("P1", []), pr("P2", [], "bot"), pr("P3", [], "agent")])).toEqual({
-    "merges-alone": [["P2", { by: "bot", why: "because" }], ["P3", { by: "agent", why: "because" }]],
-  });
-  expect(facts([pr("P1", [])])).toEqual({});
 });

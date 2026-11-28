@@ -1,24 +1,22 @@
 import { expect, test } from "bun:test";
 import { cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { check } from "../../check.ts";
-import { planReader } from "../../fileref.ts";
-import { artifactRev } from "../../rev.ts";
-import chart, { Statechart } from "../../types/statechart.ts";
-import { artifact, FIXTURE, fixtureData, PLAN, planDir } from "../helpers.ts";
+import { Statechart } from "../../types/statechart.ts";
+import { artifactFile, FIXTURES, fixtureData } from "../helpers.ts";
 
 const block: Statechart = fixtureData("statechart");
 
-function planWith(data: unknown, edit?: (dir: string) => void): string {
-  const dir = planDir({ "plan.json": PLAN, "artifacts/chart.json": artifact("statechart", data as object) });
-  cpSync(join(FIXTURE, "statechart"), join(dir, "statechart"), { recursive: true });
-  edit?.(dir);
-  return dir;
+function chartWith(data: unknown, edit?: (dir: string) => void): string {
+  const file = artifactFile("statechart", data as object);
+  cpSync(join(FIXTURES, "statechart"), join(dirname(file), "statechart"), { recursive: true });
+  edit?.(dirname(file));
+  return file;
 }
 
-async function findings(dir: string): Promise<string[]> {
-  const report = await check(dir);
-  return [...report.errors, ...report.warnings].filter((f) => f.artifact === "chart").map((f) => `${f.level} ${f.rule}: ${f.message}`);
+async function findings(file: string): Promise<string[]> {
+  const report = await check(file);
+  return [...report.errors, ...report.warnings].map((f) => `${f.level} ${f.rule}: ${f.message}`);
 }
 
 const editJson = (file: string, change: (json: any) => void) => {
@@ -29,7 +27,7 @@ const editJson = (file: string, change: (json: any) => void) => {
 
 test("the fixture's chart parses whole and checks clean, but for an unhidden rule that guards nothing", async () => {
   expect(Statechart.parse(block)).toEqual(block);
-  expect(await findings(planWith(block))).toEqual(["warning trace: trace hole: rule PickupWindowKept guards no requirement"]);
+  expect(await findings(chartWith(block))).toEqual(["warning trace: trace hole: rule PickupWindowKept guards no requirement"]);
 });
 
 test("a rule, run or step the chart does not have is a ref error, and a drawn step with no trigger is a trigger error", async () => {
@@ -44,7 +42,7 @@ test("a rule, run or step the chart does not have is a ref error, and a drawn st
     stored: { ...block.stored, Nowhere: "book_holds.status" },
     runs: [...(block.runs ?? []), { ...block.runs![1] }],
   };
-  const found = await findings(planWith(data));
+  const found = await findings(chartWith(data));
   expect(found).toEqual(expect.arrayContaining([
     "error ref: Behavior: serves names the rule Ghost, which says does not define",
     "error ref: Behavior: hide names the rule Hidden, which says does not define",
@@ -61,59 +59,56 @@ test("a rule, run or step the chart does not have is a ref error, and a drawn st
 });
 
 test("the first run's report must be version 1, and every run's report must be JSON", async () => {
-  const dir = planWith(block, (d) => {
+  const file = chartWith(block, (d) => {
     editJson(join(d, "statechart/out-plan/report.json"), (json) => { json.v = 2; });
     writeFileSync(join(d, "statechart/out-draft/report.json"), "{ not json");
   });
-  const found = await findings(dir);
+  const found = await findings(file);
   expect(found).toContain("error ref: Behavior: statechart/out-plan/report.json has version 2, and check reads version 1. Run statechart again");
   expect(found.some((f) => f.startsWith("error ref: Behavior: statechart/out-draft/report.json is not JSON:"))).toBe(true);
 });
 
-test("a report.json that is JSON but not a statechart report is a ref error, and check and open-rule still finish", async () => {
-  const dir = planWith(block, (d) => {
+test("a report.json that is JSON but not a statechart report is a ref error, and check still finishes", async () => {
+  const file = chartWith(block, (d) => {
     writeFileSync(join(d, "statechart/out-plan/report.json"), "null");
     editJson(join(d, "statechart/out-draft/report.json"), (json) => { delete json.rules; json.chart.arrows = {}; });
   });
-  const found = await findings(dir);
+  const found = await findings(file);
   for (const run of ["out-plan", "out-draft"]) {
     expect(found.filter((f) => f.startsWith(`error ref: Behavior: statechart/${run}/report.json is not a statechart report:`))).toHaveLength(1);
   }
-  expect(chart.facts!(block, { read: planReader(dir) })).toEqual({ "open-rule": expect.objectContaining({ rules: null }) });
+});
+
+test("a report whose chart or traces the layout cannot place is a ref error", async () => {
+  const report = "statechart/out-plan/report.json";
+  const broken: [string, (json: any) => void, string][] = [
+    ["arrow end", (json) => { json.chart.arrows[0].to = ["Nowhere"]; },
+      `error ref: Behavior: ${report} has the arrow "a member places a hold" from "Out on loan" to "Nowhere", and its chart has no state "Nowhere"`],
+    ["trace state", (json) => { json.rules.find((r: any) => r.path).path[1].state = "Nowhere"; },
+      `error ref: Behavior: ${report} traces the rule NoTurnSkipped through the state "Nowhere", which its chart does not draw`],
+    ["trace shape", (json) => { json.rules.find((r: any) => r.path).path = {}; },
+      `error ref: Behavior: ${report} is not a statechart report: rules.2.path: Invalid input: expected array, received object`],
+    ["trace step", (json) => { json.rules.find((r: any) => r.path).path[1] = { step: "a member places a hold" }; },
+      `error ref: Behavior: ${report} is not a statechart report: rules.2.path.1.state: Invalid input: expected string, received undefined`],
+    ["rule name", (json) => { delete json.rules[0].name; },
+      `error ref: Behavior: ${report} is not a statechart report: rules.0.name: Invalid input: expected string, received undefined`],
+    ["no states", (json) => { json.chart.states = []; json.chart.arrows = []; },
+      `error ref: Behavior: ${report} is not a statechart report: chart.states: Too small: expected array to have >=1 items`],
+    ["module", (json) => { delete json.module; },
+      `error ref: Behavior: ${report} is not a statechart report: module: Invalid input: expected string, received undefined`],
+  ];
+  for (const [what, change, finding] of broken) {
+    const found = await findings(chartWith(block, (d) => editJson(join(d, report), change)));
+    expect({ what, found }).toEqual({ what, found: expect.arrayContaining([finding]) });
+  }
 });
 
 test("a run with no report.json fails, and a run with no report.md does not", async () => {
-  const dir = planWith(block, (d) => {
+  const file = chartWith(block, (d) => {
     rmSync(join(d, "statechart/out-draft/report.json"));
     rmSync(join(d, "statechart/out-plan/report.md"));
   });
-  expect((await findings(dir)).filter((f) => f.startsWith("error"))).toEqual([
-    "error file: statechart/out-draft/report.json does not exist inside the plan folder",
+  expect((await findings(file)).filter((f) => f.startsWith("error"))).toEqual([
+    "error file: statechart/out-draft/report.json does not exist inside the artifact's folder",
   ]);
-});
-
-test("the rev ignores the order of the chart's states and arrows and all of report.md but its TLC line", () => {
-  const rev = (edit?: (dir: string) => void) => {
-    const dir = planWith(block, edit);
-    return artifactRev(block, chart.files!(block), planReader(dir));
-  };
-  const report = (d: string) => join(d, "statechart/out-plan/report.json");
-  const md = (d: string) => join(d, "statechart/out-plan/report.md");
-  const base = rev();
-  expect(rev((d) => editJson(report(d), (json) => { json.chart.states.reverse(); json.chart.arrows.reverse(); }))).toBe(base);
-  expect(rev((d) => writeFileSync(md(d), readFileSync(md(d), "utf8").replace("# HoldQueue", "# Hold queue")))).toBe(base);
-  expect(rev((d) => editJson(report(d), (json) => { json.chart.states[0].path = ["Lost"]; }))).not.toBe(base);
-  expect(rev((d) => writeFileSync(md(d), readFileSync(md(d), "utf8").replace("TLC reached 111 states", "TLC reached 112 states")))).not.toBe(base);
-});
-
-test("open-rule holds while the plan's own run leaves a rule unproven, and carries those rules and that run's notes", () => {
-  const facts = (data: Statechart, edit?: (dir: string) => void) => chart.facts!(data, { read: planReader(planWith(data, edit)) });
-  expect(facts(block)).toEqual({ "open-rule": {
-    rules: [expect.objectContaining({ name: "NoTurnSkipped", outcome: "broken" })],
-    notes: { "plan:NoTurnSkipped": block.notes!["plan:NoTurnSkipped"] },
-  } });
-  const allHold = (d: string) => editJson(join(d, "statechart/out-plan/report.json"), (json) => { for (const rule of json.rules) rule.outcome = "holds"; });
-  expect(facts(block, allHold)).toEqual({});
-  const { runs: _, ...unchecked } = block;
-  expect(facts(unchecked)).toEqual({ "open-rule": { rules: null, notes: {} } });
 });

@@ -2,21 +2,17 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-export const PLAN = { id: "T-1", kind: "change", title: "Hold queue", ask: "Readers can place a hold." };
+/** The skill's fixtures: one artifact of every type, beside the files they name. */
+export const FIXTURES = join(import.meta.dir, "../../fixtures");
 
-/** The skill's whole-plan fixture: one artifact of every type and the files they name. */
-export const FIXTURE = join(import.meta.dir, "../../fixtures/plan");
-
-/** The data of one of the fixture's artifacts, without `type` and `v`. */
-export function fixtureData(id: string) {
-  const { type: _, v: __, ...data } = JSON.parse(readFileSync(join(FIXTURE, "artifacts", `${id}.json`), "utf8"));
+/** The data of one fixture artifact, without `type` and `v`. */
+export function fixtureData(type: string) {
+  const { type: _, v: __, ...data } = JSON.parse(readFileSync(join(FIXTURES, `${type}.json`), "utf8"));
   return data;
 }
 
-export const artifact = (type: string, data: object) => ({ type, v: 1, ...data });
-
-/** A new plan folder in the temp dir. A string is written as is, any other value as JSON. */
-export function planDir(files: Record<string, unknown>): string {
+/** A new folder in the temp dir. A string is written as is, any other value as JSON. */
+export function tempDir(files: Record<string, unknown>): string {
   const dir = mkdtempSync(join(tmpdir(), "artifacts-"));
   for (const [path, value] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
@@ -25,5 +21,6 @@ export function planDir(files: Record<string, unknown>): string {
   return dir;
 }
 
-/** The rule context of a plan folder with no files, for a type whose rules or facts read none. */
-export const noFiles = { read: () => null };
+/** Writes one artifact, beside `files`, to a new temp folder and returns its path. */
+export const artifactFile = (type: string, data: object, files: Record<string, unknown> = {}) =>
+  join(tempDir({ ...files, "artifact.json": { type, v: 1, ...data } }), "artifact.json");

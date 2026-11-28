@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { check } from "../../check.ts";
 import testPlan from "../../types/test-plan.ts";
-import { artifact, fixtureData, PLAN, planDir } from "../helpers.ts";
+import { artifactFile, fixtureData } from "../helpers.ts";
 
 async function findings(tests: unknown[]) {
-  const report = await check(planDir({ "plan.json": PLAN, "artifacts/tests.json": artifact("test-plan", { tests }) }));
+  const report = await check(artifactFile("test-plan", { tests }));
   return [...report.errors, ...report.warnings].map((f) => `${f.rule}: ${f.message}`);
 }
 

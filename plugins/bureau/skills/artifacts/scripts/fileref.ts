@@ -1,32 +1,30 @@
-/** A `FileRef` names a file an artifact draws from. It is a path relative to the plan folder and must stay inside it, so a plan
- *  folder can be copied, checked and read with nothing beside it. */
-import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { extname, isAbsolute, relative, resolve, sep } from "node:path";
+/** A `FileRef` names a file an artifact draws from. It is a path relative to the artifact's folder and must stay inside it, so
+ *  the folder can be copied, checked and read with nothing beside it. */
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 import { z } from "zod";
 
 const escapes = (path: string) => path.split("/").includes("..");
 
 export const FileRef = z.string().min(1)
-  .refine((p) => !isAbsolute(p) && !p.includes("\\"), "a file path is relative to the plan folder, with forward slashes")
-  .refine((p) => !escapes(p), "a file path stays inside the plan folder, so it has no `..`")
+  .refine((p) => !isAbsolute(p) && !p.includes("\\"), "a file path is relative to the artifact's folder, with forward slashes")
+  .refine((p) => !escapes(p), "a file path stays inside the artifact's folder, so it has no `..`")
   .refine((p) => !p.includes("#"), "a file path names a whole file; a heading goes in its own field")
   .brand<"FileRef">();
 export type FileRef = z.infer<typeof FileRef>;
 
-/** A file an artifact names. A missing `optional` file is not an error. `derived` marks a file made from another named file, such
- *  as DBML drawn from the SQL: it must exist, and no rev hashes it. `words` replaces the default normalization for a file whose
- *  layout is not meaning in some other way, such as a chart report whose state order only moves the drawing. */
-export type NamedFile = { ref: FileRef; heading?: string; optional?: boolean; derived?: boolean; words?: (text: string) => string };
+/** A file an artifact names. A missing `optional` file is not an error. */
+export type NamedFile = { ref: FileRef; heading?: string; optional?: boolean };
 
-/** The file's text, or null when it does not exist. A path that leaves the plan folder, by `..` or through a symlink, reads as
- *  missing. */
+/** The file's text, or null when it does not exist. A folder reads as missing, and so does a path that leaves the artifact's
+ *  folder, by `..` or through a symlink. */
 export type Read = (ref: string) => string | null;
 
-export const planReader = (planDir: string): Read => {
-  const root = existsSync(planDir) ? realpathSync(planDir) : resolve(planDir);
+export const artifactReader = (dir: string): Read => {
+  const root = existsSync(dir) ? realpathSync(dir) : resolve(dir);
   return (ref) => {
     const file = resolve(root, ref);
-    if (!existsSync(file)) return null;
+    if (!existsSync(file) || !statSync(file).isFile()) return null;
     const inside = relative(root, realpathSync(file));
     if (inside === "" || inside.startsWith(`..${sep}`) || inside === ".." || isAbsolute(inside)) return null;
     return readFileSync(file, "utf8");
@@ -65,5 +63,3 @@ export function shownText(read: Read, file: Pick<NamedFile, "ref" | "heading">):
   const text = read(file.ref);
   return text === null || file.heading === undefined ? text : section(text, file.heading);
 }
-
-export const extensionOf = (ref: string) => extname(ref);

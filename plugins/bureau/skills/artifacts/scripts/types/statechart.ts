@@ -4,7 +4,6 @@ import { posix } from "node:path";
 import { z } from "zod";
 import { defineType, type RuleFinding } from "../artifact.ts";
 import { FileRef, type NamedFile, type Read } from "../fileref.ts";
-import { canon } from "../rev.ts";
 import { duplicateIds, id, ids } from "./shared.ts";
 
 /** What makes a chart step happen. Exactly one key. */
@@ -34,30 +33,51 @@ export const Statechart = z.strictObject({
 export type Statechart = z.infer<typeof Statechart>;
 type Run = z.infer<typeof Run>;
 
-/** The fields of statechart's `report.json` this skill reads. Loose, so the rest of a report passes through as written. */
+/** Every field of statechart's `report.json` that this skill or `layout/chart.ts` reads. Loose, so the rest of a report passes
+ *  through as written. */
 const Report = z.looseObject({
   v: z.unknown(),
-  rules: z.array(z.looseObject({ outcome: z.string() })),
+  module: z.string(),
+  rules: z.array(z.looseObject({
+    name: z.string(), outcome: z.string(),
+    path: z.array(z.looseObject({ state: z.string(), step: z.string().optional() })).optional(),
+    loop: z.looseObject({ start: z.number(), stutters: z.boolean() }).optional(),
+  })),
   chart: z.looseObject({
-    states: z.array(z.looseObject({ path: z.array(z.string()) })),
-    arrows: z.array(z.looseObject({ step: z.string() })),
+    states: z.array(z.looseObject({
+      region: z.string().optional(), path: z.array(z.string()).min(1), start: z.boolean(),
+      group: z.string().optional(), mark: z.enum(["breaks", "mayBreak"]).optional(),
+    })).min(1),
+    arrows: z.array(z.looseObject({
+      region: z.string().optional(), from: z.array(z.string()).min(1), to: z.array(z.string()).min(1), step: z.string(),
+    })),
   }).optional(),
 });
 type Report = z.infer<typeof Report>;
+type Drawn = NonNullable<Report["chart"]>;
 
-const inRun = (run: Run, name: string) => FileRef.parse(posix.join(run.dir, name));
+/** A chart state's name as `layout/chart.ts` keys it: its region, then its path. */
+const fullName = (region: string | undefined, path: string[]) => (region ? [region, ...path] : path).join(" / ");
 
-const byCanon = (values: unknown[]) => values.map(canon).sort();
-
-/** A report's states and arrows as sets. Their order in `report.json` only moves the drawing, which is layout. */
-function reportWords(text: string): string {
-  const raw: unknown = JSON.parse(text), parsed = Report.safeParse(raw);
-  const chart = parsed.success ? parsed.data.chart : undefined;
-  return canon(chart ? { ...parsed.data, chart: { ...chart, states: byCanon(chart.states), arrows: byCanon(chart.arrows) } } : raw);
+/** The states a report's arrows and traces name that its chart does not draw, which the layout cannot place. */
+function missingStates(ref: string, report: Report, drawn: Drawn): string[] {
+  const out: string[] = [];
+  const names = new Set(drawn.states.map((s) => fullName(s.region, s.path))), labels = new Set(drawn.states.map((s) => s.path.at(-1)!));
+  for (const a of drawn.arrows) {
+    for (const end of [a.from, a.to]) {
+      const name = fullName(a.region, end);
+      if (!names.has(name)) out.push(`Behavior: ${ref} has the arrow "${a.step}" from "${fullName(a.region, a.from)}" to "${fullName(a.region, a.to)}", and its chart has no state "${name}"`);
+    }
+  }
+  for (const rule of report.rules) {
+    for (const at of rule.path ?? []) {
+      if (!labels.has(at.state)) out.push(`Behavior: ${ref} traces the rule ${rule.name} through the state "${at.state}", which its chart does not draw`);
+    }
+  }
+  return out;
 }
 
-/** `report.md` opens with "TLC reached 111 states and 423 steps. ...", the only sentence the page shows from it. */
-const checkedLine = (text: string) => text.match(/^TLC reached .*$/m)?.[0] ?? "";
+const inRun = (run: Run, name: string) => FileRef.parse(posix.join(run.dir, name));
 
 /** A run's `report.json`, or why it cannot be read. Null when the file is missing, which the runner's `file` rule reports. */
 function readReport(read: Read, run: Run): { report: Report } | { error: string } | null {
@@ -72,15 +92,8 @@ function readReport(read: Read, run: Run): { report: Report } | { error: string 
   return { error: `Behavior: ${ref} is not a statechart report: ${parsed.error.issues.map((i) => `${i.path.join(".") || "(top)"}: ${i.message}`).join("; ")}` };
 }
 
-/** The first run's `report.json` when it reads as version 1: the verdict on this plan's own model. */
-export function planReport(chart: Statechart, read: Read): Report | null {
-  const run = chart.runs?.[0];
-  const found = run ? readReport(read, run) : null;
-  return found && "report" in found && found.report.v === 1 ? found.report : null;
-}
-
 /** Splits an arrow label that statechart joined with " or " into known step words, longest match first. */
-export function stepsOf(label: string, known: Set<string>) {
+function stepsOf(label: string, known: Set<string>) {
   const words = label.split(" or "), steps: string[] = [], unknown: string[] = [];
   for (let i = 0; i < words.length;) {
     let j = words.length;
@@ -109,7 +122,10 @@ function rulesOf(chart: Statechart, read: Read): RuleFinding[] {
   }
 
   const reports = runs.map((run) => readReport(read, run));
-  for (const r of reports) if (r && "error" in r) add("ref", r.error);
+  reports.forEach((r, i) => {
+    if (r && "error" in r) add("ref", r.error);
+    else if (r?.report.chart) for (const message of missingStates(inRun(runs[i], "report.json"), r.report, r.report.chart)) add("ref", message);
+  });
   const first = reports[0];
   if (first && "report" in first && first.report.v !== 1) {
     add("ref", `Behavior: ${inRun(runs[0], "report.json")} has version ${String(first.report.v)}, and check reads version 1. Run statechart again`);
@@ -141,18 +157,9 @@ export default defineType({
   files: (chart): NamedFile[] => [
     ...(chart.mmd ? [{ ref: chart.mmd }] : []),
     ...(chart.runs ?? []).flatMap((run): NamedFile[] => [
-      { ref: inRun(run, "report.json"), words: reportWords },
-      { ref: inRun(run, "report.md"), optional: true, words: checkedLine },
+      { ref: inRun(run, "report.json") },
+      { ref: inRun(run, "report.md"), optional: true },
     ]),
   ],
   rules: (chart, { read }) => rulesOf(chart, read),
-  facts: (chart, { read }) => {
-    const report = planReport(chart, read);
-    if (report && report.rules.every((r) => r.outcome === "holds")) return {};
-    // With no report the plan's model has checked nothing, so every rule is open.
-    const rules = report ? report.rules.filter((r) => r.outcome !== "holds") : null;
-    const run = chart.runs?.[0]?.id;
-    const notes = Object.fromEntries(Object.entries(chart.notes ?? {}).filter(([key]) => key.startsWith(`${run}:`)));
-    return { "open-rule": { rules, notes } };
-  },
 });

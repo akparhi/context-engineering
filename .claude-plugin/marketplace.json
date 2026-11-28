@@ -30,7 +30,7 @@
       "name": "bureau",
       "source": "./plugins/bureau",
       "description": "pstack-claude workflows and principles for Claude Code: hotline routing, design, review, PR, and verification skills.",
-      "version": "0.9.19",
+      "version": "0.9.23",
       "author": {
         "name": "Anand Parhi"
       },
@@ -64,8 +64,8 @@
     {
       "name": "aberrant",
       "source": "./claude-mods/aberrant",
-      "description": "Terminal mod: themed Markdown, Mermaid diagrams, inline images, paste previews and compact tool output.",
-      "version": "0.2.0",
+      "description": "Terminal mod: themed Markdown, Mermaid diagrams, inline images and HTML pages, paste previews and compact tool output.",
+      "version": "0.3.0",
       "author": {
         "name": "Anand Parhi"
       },

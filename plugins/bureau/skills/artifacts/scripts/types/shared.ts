@@ -8,8 +8,6 @@ export const MARKS = ["new", "changed", "reused"] as const;
 export const Mark = z.enum(MARKS);
 export type Mark = z.infer<typeof Mark>;
 
-export const marked = (x: { mark: string }) => x.mark === "new" || x.mark === "changed";
-
 const article = (noun: string) => (/^[aeio]/i.test(noun) ? "an" : "a");             // no kind starts with a vowel-sound u
 
 /** The `id` rule over pools of ids, each named by a singular noun: an id appears once across all of them. */
@@ -28,7 +26,7 @@ export function duplicateIds(pools: [kind: string, ids: string[]][]): RuleFindin
 const MACHINE_FIELDS = new Set(["id", "serves", "component", "sketch", "mark", "states", "from", "chart"]);
 
 /** Each string act one shows a person, with the path to it. Act one is read by people outside engineering. */
-export function* actOneTexts(where: string, value: unknown): Generator<[where: string, text: string]> {
+function* actOneTexts(where: string, value: unknown): Generator<[where: string, text: string]> {
   if (typeof value === "string") yield [where, value];
   else if (Array.isArray(value)) {
     for (const [i, x] of value.entries()) yield* actOneTexts(`${where}[${i}]`, x);

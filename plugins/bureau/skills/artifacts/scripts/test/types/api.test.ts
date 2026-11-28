@@ -1,12 +1,11 @@
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { check } from "../../check.ts";
-import api from "../../types/api.ts";
-import { artifact, noFiles, PLAN, planDir } from "../helpers.ts";
-
+import { openApiFacts } from "../../types/api.ts";
+import { artifactFile } from "../helpers.ts";
 
 async function findings(data: object, files: Record<string, string> = {}) {
-  const report = await check(planDir({ "plan.json": PLAN, "artifacts/api.json": artifact("api", data), ...files }));
-  return [...report.errors, ...report.warnings].filter((f) => f.tier === "type").map((f) => `${f.rule}: ${f.message}`);
+  const report = await check(artifactFile("api", data, files));
+  return [...report.errors, ...report.warnings].map((f) => `${f.rule}: ${f.message}`);
 }
 
 const placeHold = {
@@ -33,8 +32,15 @@ test("an endpoints block, with every optional part, checks clean", async () => {
   expect(await findings(block, { "design/api.json": '{ "openapi": "3.1.0" }' })).toEqual([]);
 });
 
-test("the OpenAPI fragment must exist in the plan folder", async () => {
-  expect(await findings(block)).toContain("file: design/api.json does not exist inside the plan folder");
+test("a missing serves says what to write when nothing is served", async () => {
+  const { serves: _, ...unserved } = placeHold;
+  expect(await findings({ endpoints: [unserved] })).toEqual([
+    "schema: endpoints.0.serves: missing. List the requirement ids it serves, or add `serves: []` if it serves no requirement",
+  ]);
+});
+
+test("the OpenAPI fragment must exist in the artifact's folder", async () => {
+  expect(await findings(block)).toContain("file: design/api.json does not exist inside the artifact's folder");
 });
 
 test("a repeated endpoint id and an endpoint with no outcome are errors", async () => {
@@ -43,13 +49,43 @@ test("a repeated endpoint id and an endpoint with no outcome are errors", async 
   expect(errors).toContain("outcome: endpoint E1 (POST /holds) has no outcome. Name what it answers and when");
 });
 
-test("api holds for a new or changed endpoint, and permission for a new or changed caller", () => {
-  const facts = (data: object) => api.facts!(api.schema.parse(data), noFiles);
-  const reused = { ...placeHold, id: "E2", mark: "reused" };
-  const newCaller = { ...reused, id: "E3", who: { text: "Desk librarians", mark: "new" } };
-  expect(facts({ ...block, endpoints: [placeHold, reused] })).toEqual({ api: [placeHold] });
-  expect(facts({ ...block, endpoints: [reused, newCaller] })).toEqual({
-    permission: { endpoints: [{ id: "E3", method: "POST", path: "/holds", who: newCaller.who }], access: block.access },
+test("an outcome shape that shapes does not define is a ref error, also when the artifact has no shapes", async () => {
+  const shaped = (id: string, shape: string) => ({ ...placeHold, id, outcomes: [{ ...placeHold.outcomes[1], shape }] });
+  const endpoints = [shaped("E1", "MISSING_SHAPE"), shaped("E2", "constructor"), shaped("E3", "Hold")];
+  expect(await findings({ endpoints, shapes: block.shapes })).toEqual([
+    "ref: endpoint E1 (POST /holds): the outcome 409 names the shape MISSING_SHAPE, which shapes does not define",
+    "ref: endpoint E2 (POST /holds): the outcome 409 names the shape constructor, which shapes does not define",
+  ]);
+  expect(await findings({ endpoints: [shaped("E3", "Hold")] })).toEqual([
+    "ref: endpoint E3 (POST /holds): the outcome 409 names the shape Hold, which shapes does not define",
+  ]);
+});
+
+describe("OpenAPI facts for a card", () => {
+  const facts = { operationId: "findExample", request: ["#/components/schemas/Ask"], responses: [{ ref: "#/components/schemas/Example", statuses: ["200"] }] };
+  const op = {
+    operationId: "findExample",
+    requestBody: { $ref: "#/components/requestBodies/Ask" },
+    responses: { 200: { $ref: "#/components/responses/Found" }, 404: { $ref: "#/components/responses/Gone" } },
+  };
+  const components = {
+    pathItems: { "Ex/ample": { get: op } },
+    requestBodies: { Ask: { content: { "application/json": { schema: { $ref: "#/components/schemas/Ask" } } } } },
+    responses: { Found: { content: { "application/json": { schema: { $ref: "#/components/schemas/Example" } } } } },
+  };
+  const of = (spec: unknown) => openApiFacts(typeof spec === "string" ? spec : JSON.stringify(spec))("GET", "/examples/:id");
+
+  test("follow local refs from the path item, request body and responses", () => {
+    expect(of({ paths: { "/examples/{id}": { $ref: "#/components/pathItems/Ex~1ample" } }, components })).toEqual(facts);
   });
-  expect(facts({ endpoints: [reused], access: block.access })).toEqual({});
+
+  test("read a YAML file", () => {
+    const yaml = `paths:\n  /examples/{id}:\n    $ref: '#/components/pathItems/Ex~1ample'\ncomponents: ${JSON.stringify(components)}\n`;
+    expect(of(yaml)).toEqual(facts);
+  });
+
+  test("stop at a ref that loops, and give no facts for a file that is neither JSON nor YAML", () => {
+    expect(of({ paths: { "/examples/{id}": { $ref: "#/components/pathItems/A" } }, components: { pathItems: { A: { $ref: "#/components/pathItems/A" } } } })).toBeUndefined();
+    expect(of("paths: [unclosed")).toBeUndefined();
+  });
 });

@@ -4,10 +4,13 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --project tsconfig.json",
-    "test": "bun test"
+    "test": "bun test",
+    "test:images": "ARTIFACTS_IMAGES=1 bun test ./test/image.test.ts"
   },
   "dependencies": {
+    "@dbml/core": "12.0.0",
     "@electric-sql/pglite": "0.5.16",
+    "elkjs": "0.9.3",
     "zod": "4.6.7"
   },
   "devDependencies": {

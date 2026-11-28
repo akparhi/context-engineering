@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { check } from "../../check.ts";
 import screens from "../../types/screens.ts";
-import { artifact, fixtureData, noFiles, PLAN, planDir } from "../helpers.ts";
+import { artifactFile, fixtureData } from "../helpers.ts";
 
 function checkScreens(list: unknown[]) {
-  return check(planDir({ "plan.json": PLAN, "artifacts/screens.json": artifact("screens", { screens: list }) }));
+  return check(artifactFile("screens", { screens: list }));
 }
 
 const findings = (report: Awaited<ReturnType<typeof check>>) => [...report.errors, ...report.warnings].map((f) => [f.rule, f.message]);
@@ -43,9 +43,10 @@ test("each screen rule fails on the screen that breaks it", async () => {
   ]);
 });
 
-test("user-visible holds only when a screen shows a new or changed region", () => {
-  const facts = (list: unknown[]) => screens.facts?.(screens.schema.parse({ screens: list }), noFiles);
-  const changed = screen("S2", { regions: [region("reused"), region("changed")] });
-  expect(facts([screen("S1", { regions: [region("reused"), region("copy")] }), changed])).toEqual({ "user-visible": [changed] });
-  expect(facts([screen("S1", { regions: [region("reused"), region("copy")] })])).toEqual({});
+test("a page state's id is not empty and appears once on its screen", async () => {
+  const empty = await checkScreens([screen("S1", { states: [{ id: "", says: "First" }] })]);
+  expect(empty.errors.map((f) => [f.rule, f.message.split(":")[0]])).toEqual([["schema", "screens.0.states.0.id"]]);
+  const states = [{ id: "out", says: "First" }, { id: "out", says: "Second" }];
+  const repeated = await checkScreens([screen("S1", { states }), screen("S2", { states: [states[0]] })]);
+  expect(findings(repeated)).toEqual([["id", "screen S1: duplicate id out: two states"]]);
 });

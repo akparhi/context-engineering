@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { check } from "../../check.ts";
 import requirements from "../../types/requirements.ts";
-import { artifact, fixtureData, noFiles, PLAN, planDir } from "../helpers.ts";
+import { artifactFile, fixtureData } from "../helpers.ts";
 
 function checkData(data: object) {
-  return check(planDir({ "plan.json": PLAN, "artifacts/requirements.json": artifact("requirements", data) }));
+  return check(artifactFile("requirements", data));
 }
 
 const findings = (report: Awaited<ReturnType<typeof check>>) => [...report.errors, ...report.warnings].map((f) => [f.rule, f.message]);
@@ -39,10 +39,4 @@ test("a code span anywhere in act one fails jargon, at the field it sits in", as
     ["jargon", "act one, rollout[0].says: has the code span `holds_v2`"],
   ]);
   expect(findings(await checkData({ none: "Only `db.sql` changes." }))).toEqual([["jargon", "act one, none: has the code span `db.sql`"]]);
-});
-
-test("scope carries the requirements, or the reason a plan has no product act", () => {
-  const reqs = [{ id: "R1", title: "Place a hold", text: "A member joins the line." }];
-  expect(requirements.facts?.(requirements.schema.parse(product(reqs)), noFiles)).toEqual({ scope: reqs });
-  expect(requirements.facts?.(requirements.schema.parse({ none: "Backend only." }), noFiles)).toEqual({ scope: { none: "Backend only." } });
 });

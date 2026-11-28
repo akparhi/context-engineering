@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { check } from "../../check.ts";
 import evidence from "../../types/evidence.ts";
-import { artifact, fixtureData, PLAN, planDir } from "../helpers.ts";
+import { artifactFile, fixtureData } from "../helpers.ts";
 
 function checkFigures(figures: unknown[]) {
-  return check(planDir({ "plan.json": PLAN, "artifacts/evidence.json": artifact("evidence", { figures }) }));
+  return check(artifactFile("evidence", { figures }));
 }
 
 test("the fixture's figures parse unchanged, and checks clean", async () => {

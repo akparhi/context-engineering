@@ -26,6 +26,4 @@ function* rules(data: Requirements): Generator<RuleFinding> {
 export default defineType({
   type: "requirements", v: 1, schema,
   rules: (data) => [...rules(data)],
-  // With no product act, the reason it has none is the scope a reader approves.
-  facts: (data) => ({ scope: "none" in data ? data : data.requirements }),
 });

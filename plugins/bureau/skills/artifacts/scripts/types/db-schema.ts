@@ -1,17 +1,17 @@
-/** The plan's database change. `sql` is the Postgres DDL and the source; `src` is DBML drawn from it for the picture. With `sql`,
+/** The plan's database change. `sql` is the Postgres DDL and the source; `src` is DBML, drawn only when there is no `sql`. With `sql`,
  *  the rules apply `base` and then `sql` to an empty Postgres and compare the plan's tables and indexes with what it built. */
 import { PGlite } from "@electric-sql/pglite";
 import { uuid_ossp } from "@electric-sql/pglite/contrib/uuid_ossp";
 import { z } from "zod";
 import { defineType, type RuleFinding } from "../artifact.ts";
 import { FileRef, type NamedFile, type Read } from "../fileref.ts";
-import { canon } from "../rev.ts";
-import { ids, Mark, marked } from "./shared.ts";
+import { parseDbml } from "../layout/erd.ts";
+import { ids, Mark } from "./shared.ts";
 
 const Index = z.strictObject({ name: z.string(), unique: z.boolean().optional(), where: z.string().optional(), serves: ids.optional() });
 
 export const DbSchema = z.strictObject({
-  src: FileRef,                                                                     // DBML, derived from `sql` for the drawing only
+  src: FileRef.optional(),                                                          // DBML, drawn only without `sql`
   sql: FileRef.optional(),                                                          // Postgres DDL, and the source. `ddl`, `table-mark` and `index` run only with it
   base: FileRef.optional(),                                                         // the baseline DDL that `sql` applies to
   tables: z.array(z.strictObject({ name: z.string(), mark: Mark, role: z.string().optional(), serves: ids.optional() })).optional(),
@@ -21,12 +21,15 @@ export const DbSchema = z.strictObject({
   columns: z.array(z.strictObject({ column: z.string(), serves: ids })).optional(),
   unused: z.array(z.strictObject({ value: z.string(), why: z.string() })).optional(),  // enum values that serve nothing
   loose: z.array(z.strictObject({ from: z.string(), to: z.string() })).optional(),     // joins by id with no foreign key
-});
+}).refine(
+  (s): s is typeof s & ({ sql: FileRef } | { sql?: undefined; src: FileRef }) => s.sql !== undefined || s.src !== undefined,
+  { path: ["src"], message: "missing. Name the Postgres DDL in `sql`, or, with no DDL, the DBML file in `src`" },
+);
 export type DbSchema = z.infer<typeof DbSchema>;
 type Index = z.infer<typeof Index>;
 
 /** The applied schema, read from Postgres's catalog. Tables map to their columns. */
-export type Catalog = {
+type Catalog = {
   tables: Map<string, Set<string>>;
   baseTables: Set<string>;
   indexes: Map<string, { table: string; unique: boolean; where: string | null }>;
@@ -80,20 +83,13 @@ async function applySchema(base: { ref: string; text: string } | null, sql: { re
   }
 }
 
-const applied = new Map<string, Promise<Catalog | string>>();
-
 /** The applied schema, or why the DDL does not apply. Null without `sql`, or when a file it names is missing, which the runner's
- *  `file` rule reports. The type tier and the plan tier both read it in one check, so it is built once per text. */
-export function appliedSchema(schema: DbSchema, read: Read): Promise<Catalog | string> | null {
+ *  `file` rule reports. */
+function appliedSchema(schema: DbSchema, read: Read): Promise<Catalog | string> | null {
   if (!schema.sql) return null;
   const sql = read(schema.sql), base = schema.base ? read(schema.base) : null;
   if (sql === null || (schema.base && base === null)) return null;
-  const key = canon([schema.sql, sql, schema.base ?? null, base, schema.indexes ?? []]);
-  // yagni: kept for the life of the process, which checks one plan; key by plan folder if a long-lived host checks many.
-  if (!applied.has(key)) {
-    applied.set(key, applySchema(schema.base && base !== null ? { ref: schema.base, text: base } : null, { ref: schema.sql, text: sql }, schema.indexes ?? []));
-  }
-  return applied.get(key)!;
+  return applySchema(schema.base && base !== null ? { ref: schema.base, text: base } : null, { ref: schema.sql, text: sql }, schema.indexes ?? []);
 }
 
 function* tableMarks(schema: DbSchema, catalog: Catalog) {
@@ -128,25 +124,37 @@ function* refs(schema: DbSchema, catalog: Catalog) {
   for (const l of schema.loose ?? []) for (const col of [l.from, l.to]) if (!columnExists(col)) yield `Data loose join: column ${col} is not in the applied schema`;
 }
 
+/** A `dbml` finding when `src` does not parse. A missing `src` is the runner's `file` rule. */
+async function dbmlFinding(src: string, read: Read): Promise<RuleFinding[]> {
+  const text = read(src);
+  if (text === null) return [];
+  try {
+    await parseDbml(text, src);
+    return [];
+  } catch (error) {
+    return [{ rule: "dbml", message: message(error) }];
+  }
+}
+
 export default defineType({
   type: "db-schema",
   v: 1,
   schema: DbSchema,
   files: (schema): NamedFile[] => [
-    { ref: schema.src, derived: schema.sql !== undefined },
+    ...(schema.src ? [{ ref: schema.src }] : []),
     ...(schema.sql ? [{ ref: schema.sql }] : []),
     ...(schema.base ? [{ ref: schema.base }] : []),
   ],
   rules: async (schema, { read }): Promise<RuleFinding[]> => {
-    const applied = await appliedSchema(schema, read);
-    if (applied === null) return [];
-    if (typeof applied === "string") return [{ rule: "ddl", message: applied }];
+    const [dbml, applied] = await Promise.all([schema.src ? dbmlFinding(schema.src, read) : [], appliedSchema(schema, read)]);
+    if (applied === null) return dbml;
+    if (typeof applied === "string") return [...dbml, { rule: "ddl", message: applied }];
     const as = (rule: string) => (message: string) => ({ rule, message });
     return [
+      ...dbml,
       ...[...tableMarks(schema, applied)].map(as("table-mark")),
       ...[...indexes(schema, applied)].map(as("index")),
       ...[...refs(schema, applied)].map(as("ref")),
     ];
   },
-  facts: (schema) => ((schema.tables ?? []).some(marked) ? { schema: { tables: schema.tables, indexes: schema.indexes ?? [] } } : {}),
 });

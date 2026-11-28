@@ -1,15 +1,10 @@
 import { expect, test } from "bun:test";
 import { check } from "../../check.ts";
 import components from "../../types/components.ts";
-import { artifact, fixtureData, PLAN, planDir } from "../helpers.ts";
+import { artifactFile, fixtureData } from "../helpers.ts";
 
 function checkData(data: object) {
-  // The repo is checked out in the plan folder, so a reused component that names it and its file passes the plan tier too.
-  return check(planDir({
-    "plan.json": { ...PLAN, repos: { "shelf-web": "shelf-web" } },
-    "shelf-web/src/pager.tsx": "export {};",
-    "artifacts/components.json": artifact("components", data),
-  }));
+  return check(artifactFile("components", data));
 }
 
 const findings = (report: Awaited<ReturnType<typeof check>>) => [...report.errors, ...report.warnings].map((f) => [f.level, f.rule, f.message]);

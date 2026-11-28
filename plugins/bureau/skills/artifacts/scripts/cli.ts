@@ -1,7 +1,9 @@
 import { runCheck, USAGE as CHECK_USAGE } from "./check.ts";
+import { runRender, USAGE as RENDER_USAGE } from "./render.ts";
 
 const COMMANDS: Record<string, { run: (args: string[]) => Promise<number>; usage: string }> = {
   check: { run: runCheck, usage: CHECK_USAGE },
+  render: { run: runRender, usage: RENDER_USAGE },
 };
 const ALL_USAGE = Object.values(COMMANDS).map((c) => c.usage).join("\n");
 const isHelp = (arg: string) => arg === "--help" || arg === "-h";

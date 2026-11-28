@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { check } from "../../check.ts";
 import acceptance from "../../types/acceptance.ts";
-import { artifact, fixtureData, noFiles, PLAN, planDir } from "../helpers.ts";
+import { artifactFile, fixtureData } from "../helpers.ts";
 
 function checkRows(rows: unknown[]) {
-  return check(planDir({ "plan.json": PLAN, "artifacts/acceptance.json": artifact("acceptance", { rows }) }));
+  return check(artifactFile("acceptance", { rows }));
 }
 
 test("the fixture's acceptance rows parse unchanged, and only the row with no requirement warns", async () => {
@@ -25,9 +25,4 @@ test("a row needs says, or when and then", async () => {
 test("two rows with one id fail the id rule", async () => {
   const report = await checkRows([{ id: "A1", requirement: "R1", says: "one" }, { id: "A1", requirement: "R2", says: "two" }]);
   expect(report.errors.map((f) => [f.rule, f.message])).toEqual([["id", "duplicate id A1: two acceptance rows"]]);
-});
-
-test("the acceptance fact carries the rows", () => {
-  const rows = [{ id: "A1", requirement: "R1", says: "A member sees their place." }];
-  expect(acceptance.facts?.(acceptance.schema.parse({ rows }), noFiles)).toEqual({ acceptance: rows });
 });

@@ -11,4 +11,4 @@ const schema = z.strictObject({
 });
 export type Grant = z.infer<typeof schema>;
 
-export default defineType({ type: "grant", v: 1, schema, facts: (grant) => ({ grant }) });
+export default defineType({ type: "grant", v: 1, schema });

@@ -9,6 +9,5 @@ export default defineType({
   type: "prose",
   v: 1,
   schema,
-  // The page shows prose as written, so its line breaks are what the reader reads and a reflow moves the rev.
-  files: (data) => [{ ref: data.src, heading: data.heading, words: (text) => text }],
+  files: (data) => [{ ref: data.src, heading: data.heading }],
 });
