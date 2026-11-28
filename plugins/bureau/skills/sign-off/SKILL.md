@@ -1,6 +1,6 @@
 ---
 name: sign-off
-description: "Present a finished plan to a person for approval as one self-contained page in four acts (product, tech, verification, pull requests), and record their verdicts in an append-only log that decides which steps may start. Use when a plan is ready for sign-off, review or approval by a person, when asked to show a plan before building it, and when a verdict arrives: a message that contains `sign-off:v1:`, \"approved\", \"approve all\", \"send back the API\", \"the lead signed off\", or \"the review is in\"."
+description: "Get a person's approval on a finished plan and record their verdicts. Use when a plan needs sign-off, when asked to show a plan, or when a plan verdict or a `sign-off:v1:` message arrives."
 ---
 
 # Sign-off
