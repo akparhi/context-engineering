@@ -122,3 +122,19 @@ test('a page of text taller than 16384 px is clipped with a note and fits the im
   expect(size!.width * size!.height).toBeLessThanOrEqual(40_000_000);
   expect(png.length).toBeLessThanOrEqual(10_000_000);
 }, 60_000);
+
+test('a render deletes files beyond the newest 192 once they are over two minutes old', async () => {
+  const { text } = parts(await call({ html: '<p>Trim</p>' }));
+  const dir = path.dirname(/^HTML: (.+)$/m.exec(text)![1]);
+  const old = (name: string, age: number) => {
+    const file = path.join(dir, name), when = new Date(Date.now() - age);
+    fs.writeFileSync(file, '');
+    fs.utimesSync(file, when, when);
+  };
+  for (let i = 0; i < 200; i++) old(`stale-${i}.png`, 10 * 60_000);
+  old('fresh.png', 1000);
+  await call({ html: '<p>Trim again</p>' });
+  const left = fs.readdirSync(dir);
+  expect(left.length).toBeLessThanOrEqual(193);
+  expect(left).toContain('fresh.png');
+});

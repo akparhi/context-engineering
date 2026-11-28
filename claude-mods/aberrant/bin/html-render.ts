@@ -92,6 +92,12 @@ function htmlDir() {
   return dir;
 }
 
+/** Keeps the newest files, as the worker does for its cache; a file under two minutes old is never deleted. */
+function trimHtmlDir(dir: string) {
+  const files = fs.readdirSync(dir).map(n => ({ n, mtime: fs.statSync(path.join(dir, n)).mtimeMs })).sort((a, b) => b.mtime - a.mtime);
+  for (const f of files.slice(192)) if (Date.now() - f.mtime > 120_000) fs.rmSync(path.join(dir, f.n), { force: true });
+}
+
 /** The prelude goes after any doctype and the comments before it, since anything else first drops the page into quirks mode. */
 function withPrelude(html: string, baseHref?: string) {
   const head = PRELUDE + (baseHref ? `<base href="${baseHref}">` : '');
@@ -178,7 +184,6 @@ export async function render(input: Input) {
     source = fs.readFileSync(htmlPath, 'utf8');
     baseHref = pathToFileURL(path.dirname(htmlPath) + '/').href;
   } else {
-    // yagni: inline pages and every PNG accumulate until the version's cache dir is dropped; add a trim if they pile up.
     htmlPath = path.join(dir, `${id}.html`);
     source = input.html!;
     fs.writeFileSync(htmlPath, source, { mode: 0o600 });
@@ -191,6 +196,7 @@ export async function render(input: Input) {
     const shot = await run;
     const pngPath = path.join(dir, `${id}.png`);
     fs.writeFileSync(pngPath, shot.png, { mode: 0o600 });
+    trimHtmlDir(dir);
     const alt = input.title.replace(/[[\]\n]/g, ' ');
     const lines = [input.title, `Show it with this line on its own in your reply: ![${alt}](${pngPath})`, `HTML: ${htmlPath}`, `contentHeight: ${shot.contentHeight} px at width ${width}, ${theme.dark ? 'dark' : 'light'} theme`,
       ...shot.notes, ...(theme.note ? [theme.note] : []),
