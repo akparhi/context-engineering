@@ -11,6 +11,8 @@ import plugin from '../.claude-plugin/plugin.json' with { type: 'json' };
 
 const VERSION = plugin.version;
 const MAX_FILE = 24 * 1024 * 1024;
+// Largest page one terminal tree accepts: 2 MiB of base64.
+const MAX_TRANSFER = 1_500_000;
 // Terminal cells on Retina screens are about twice the 12x24 px a cell is drawn at.
 const DIAGRAM_DENSITY = 2;
 const hash = value => crypto.createHash('sha256').update(value).digest('hex');
@@ -42,19 +44,29 @@ async function fitAndSplit(file, dir, req, density = 1) {
   const columns=clamp(req.columns,1,200), cell=clamp(req.cellRatio,1,4);
   // Fit previews to the available terminal geometry.
   const cellPx=12*density, maxWidth=columns*cellPx, maxRows=clamp(req.maxRows||32,1,255);
-  const scale=Math.min(1,maxWidth/size.width, maxRows*cellPx*cell/size.height);
+  const maxPages=clamp(req.maxPages||1,1,16), paged=maxPages>1, pageRows=Math.min(180,maxRows);
+  let scale=Math.min(1,maxWidth/size.width, maxPages*maxRows*cellPx*cell/size.height);
+  // A narrow image fills fewer pixels per row than a full cell, so paging bounds rows by the whole columns it fills.
+  // yagni: one column taller than every page together still overflows and is squashed into its rows; pad it if such strips matter.
+  if (paged) scale=Math.min(scale,Math.max(1,Math.floor(maxPages*pageRows*cell*size.width/size.height))*cellPx/size.width);
   if (scale<1) bytes=await new Bun.Image(bytes).resize(Math.max(1,Math.round(size.width*scale)),Math.max(1,Math.round(size.height*scale)),{fit:'fill'}).png().bytes();
   const png=PNG.sync.read(Buffer.from(bytes));
   const shownColumns=Math.min(columns,Math.max(1,Math.ceil(png.width/cellPx)));
   const pxRow=png.width/shownColumns*cell;
-  const sliceRows=Math.max(1,Math.floor(pxRow*180));
+  const fullPage=Math.max(1,Math.floor(pxRow*(paged?pageRows:180)));
+  // Paged images split into equal pages so the last one is not a sliver.
+  const sliceRows=paged?Math.ceil(png.height/Math.min(maxPages,Math.ceil(png.height/fullPage))):fullPage;
   const pages=[];
   for(let top=0;top<png.height;top+=sliceRows) {
     const height=Math.min(sliceRows,png.height-top);
     const piece=new PNG({width:png.width,height});
     png.data.copy(piece.data,0,top*png.width*4,(top+height)*png.width*4);
     let encoded=PNG.sync.write(piece);
-    if(encoded.length>1900000) throw new Error('Image exceeds terminal transfer limit; use source view');
+    if(encoded.length>MAX_TRANSFER) {
+      // Encoded size grows with area, so shrink by the square root, with margin for detail that compresses worse.
+      if(shownColumns<=1) throw new Error('Image exceeds terminal transfer limit; use source view');
+      return fitAndSplit(file,dir,{...req,columns:Math.floor(shownColumns*Math.sqrt(MAX_TRANSFER/encoded.length)*0.9)},density);
+    }
     const target=path.join(dir,`page-${pages.length}.png`);fs.writeFileSync(target,encoded,{mode:0o600});
     pages.push({file:target,width:piece.width,height,columns:shownColumns,rows:Math.max(1,Math.min(maxRows,Math.ceil(height/pxRow)))});
   }

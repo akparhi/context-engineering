@@ -1,4 +1,4 @@
-import { DEFAULTS, preferences, fingerprint, blocksOf, picturesIn, capabilities, replaceNative, fileLink, previewNumbers } from './core';
+import { DEFAULTS, preferences, fingerprint, blocksOf, picturesIn, capabilities, replaceNative, fileLink, previewNumbers, IMAGE_LINE, replyPictures } from './core';
 import { resolveStyle } from './vendor/prismantis/theme';
 import { PRESET_NAMES } from './vendor/prismantis/presets';
 import { renderBlocks } from './vendor/prismantis/render';
@@ -29,6 +29,10 @@ function paletteColors(palette:string[]|undefined,fg:string|undefined,dark:boole
 }
 // Nerd Font glyphs: copy, code file, eye, open-in-new.
 const ICON={copy:'\uF0C5',source:'\uF1C9',rendered:'\uF06E',open:'\u{F03CC}'};
+// Base64 one tree may carry in images, a little under the host's 2 MiB limit.
+const TREE_IMAGE_BUDGET=2_000_000;
+// Its picture shows where the reply puts the image line the tool returns, so its row draws none.
+const IN_REPLY_TOOL='mcp__plugin_aberrant_aberrant__html_render';
 const PANE={id:'aberrant-settings',title:'Aberrant',columns:58,rows:22};
 const HELP='Usage: /render [on|off|mode native|text|theme NAME|images on|off|mermaid on|off|preview on|off|boxes on|off|tools inherit|cards|copy|doctor|demo]';
 const DEMO='# Aberrant\n\nReadable **Markdown**, source copying, and $E=mc^2$.\n\n| Feature | State |\n| --- | --- |\n| Images | Ready |\n| Diagrams | Ready |\n\n> [!NOTE]\n> One renderer, one theme.\n\n```mermaid\nflowchart LR\n  Prompt --> Parse\n  Parse --> Render\n  Render --> Read\n```\n\n```rust\nlet price = 42;\nprintln!("{price}");\n```';
@@ -109,7 +113,7 @@ const DEMO='# Aberrant\n\nReadable **Markdown**, source copying, and $E=mc^2$.\n
     while(s.cache.size>64 || [...s.cache.entries()].reduce((n,[k,v])=>n+k.length+JSON.stringify(v).length,0)>32000000) s.cache.delete(s.cache.keys().next().value);
   }
   function reset(s:any,) {
-    s.generation++;s.queue.clear();s.wanted.clear();s.cache.clear();s.inflight.clear();s.last="";s.paths.clear();s.grouped.clear();s.draft=[];s.imageDir=null;s.expanded.clear();s.answers=[];
+    s.generation++;s.queue.clear();s.wanted.clear();s.cache.clear();s.inflight.clear();s.last="";s.paths.clear();s.shown.clear();s.draft=[];s.imageDir=null;s.expanded.clear();s.answers=[];
     s.scheduled?.cancel();s.scheduled=null;s.poll?.cancel();s.poll=null;s.themeWatch?.cancel();s.themeWatch=null;s.stopped=true;
   }
   function request(s:any,$:any,slot:string,req:any) {
@@ -222,12 +226,35 @@ function framed(ui:any,title:string,color:string,body:any,actions:any[]=[]) {
   // Copy, Rendered and Open with their icons, gaps and padding.
   const BLOCK_ACTIONS_WIDTH=30;
   const toolbar=(ui:any,actions:any[])=>ui.Box({flexDirection:'row',gap:2,children:actions});
+  /** Takes pages in order while the tree's image budget lasts; the rest are left out. */
+  function spend(all:any[],budget:{left:number}) {
+    const fits=[];
+    for(const page of all) {if(page.png.length>budget.left) break;budget.left-=page.png.length;fits.push(page);}
+    return fits;
+  }
+  /** A reply's image line drawn as its picture, or null while it renders or when none of it fits the budget. */
+  async function replyPicture(s:any,$:any,id:string,path:string,columns:number,l:any,budget:{left:number}) {
+    let stamp='';try {const stat=await $.fs.stat(path);stamp=JSON.stringify([stat.size,stat.mtimeMs]);} catch {}
+    const result=request(s,$,id,{kind:'image',path,stamp,columns,maxRows:40,maxPages:16,...l,style:undefined});
+    if(!result?.pages)return result;
+    const fits=spend(result.pages,budget);
+    return fits.length?{pages:fits}:null;
+  }
+  /** Files a reply draws from its image lines; tool rows leave these out so no picture shows twice. */
+  function noteReplyPictures(s:any,$:any,text:string) {
+    if(!s.prefs.images||!s.env?.pictures||text.length>90000)return;
+    const fresh=replyPictures(text).filter((path:string)=>!s.shown.has(path));
+    if(!fresh.length)return;
+    for(const path of fresh)s.shown.add(path);
+    while(s.shown.size>300)s.shown.delete(s.shown.values().next().value);
+    $.ui.invalidate('ui.render');
+  }
   /** The reply body, and its actions for the caller to place on the box border or under the body. */
   async function drawReply(s:any,$:any,e:any,text:string,scope:string) {
     const ui=$.ui.resolve(e),l=look(s,),columns=Math.max(1,Math.min(180,(e.viewport?.columns||80)-4));
     const allSource=s.expanded.get(`${scope}:all`)===fingerprint(text);
     if(allSource)return {body:ui.Text({children:text}),actions:replyActions(s,$,ui,text,scope)};
-    const blocks=blocksOf(text),rows:any[]=[];
+    const blocks=blocksOf(text),rows:any[]=[],budget={left:TREE_IMAGE_BUDGET};
     // Extremely long blocks retain the host renderer rather than exceeding tree limits.
     if(text.length>90000||blocks.length>120||columns<18) return null;
     for(const [i,b] of blocks.entries()) {
@@ -235,10 +262,9 @@ function framed(ui:any,title:string,color:string,body:any,actions:any[]=[]) {
       const sourceKey=fingerprint(b.raw),showSource=s.expanded.get(id)===sourceKey;
       let result:any=null,diagramReq:any=null;
       const graphical=s.env?.pictures&&!showSource;
-      const image=b.kind==='paragraph'?/^!\[([^\]]*)\]\(([^\s]+)\)\s*$/.exec(b.raw):null;
-      if(graphical&&image&&s.prefs.images&&image[2].startsWith('/')) {
-        let stamp='';try {const stat=await $.fs.stat(image[2]);stamp=JSON.stringify([stat.size,stat.mtimeMs]);} catch {}
-        result=request(s,$,id,{kind:'image',path:image[2],stamp,columns,...l,style:undefined});
+      const image=b.kind==='paragraph'?IMAGE_LINE.exec(b.raw):null;
+      if(graphical&&image&&s.prefs.images) {
+        result=await replyPicture(s,$,id,image[2],columns,l,budget);
       } else if(graphical&&isDiagram&&s.prefs.mermaid&&!b.isOpen) {
         diagramReq={kind:'mermaid',source:b.lines.join('\n'),columns,...l,style:undefined};
         result=request(s,$,id,diagramReq);
@@ -260,9 +286,16 @@ function framed(ui:any,title:string,color:string,body:any,actions:any[]=[]) {
   async function nativeAdditions(s:any,$:any,e:any,original:any) {
     // The native reply remains opaque and untouched, including other mods' additions.
     if(!s.env?.pictures||e.props.text.length>90000)return original;
-    const ui=$.ui.resolve(e),l=look(s,),columns=Math.max(1,Math.min(180,(e.viewport?.columns||80)-4)),extra=[];
+    const ui=$.ui.resolve(e),l=look(s,),columns=Math.max(1,Math.min(180,(e.viewport?.columns||80)-4)),extra=[],budget={left:TREE_IMAGE_BUDGET};
     for(const [i,b] of blocksOf(e.props.text).entries()) {
       if(i>=120)break;
+      // The native reply cannot be split, so a picture goes after it rather than at its line.
+      const image=s.prefs.images&&b.kind==='paragraph'?IMAGE_LINE.exec(b.raw):null;
+      if(image) {
+        const id=`${e.requestId}:native-image:${i}`,result=await replyPicture(s,$,id,image[2],columns,l,budget);
+        if(result?.pages)extra.push(...pages(s,ui,result,id,b.raw));
+        continue;
+      }
       if(b.kind!=='code'||b.lang.toLowerCase()!=='mermaid'||b.isOpen||!s.prefs.mermaid)continue;
       const id=`${e.requestId}:native-diagram:${i}`;
       const req={kind:'mermaid',source:b.lines.join('\n'),columns,...l,style:undefined};
@@ -271,15 +304,31 @@ function framed(ui:any,title:string,color:string,body:any,actions:any[]=[]) {
     }
     return extra.length?ui.Box({flexDirection:'column',children:[original,...extra]}):original;
   }
-  async function media(s:any,$:any,e:any,output:any,input:any,scope:string) {
+  /** `budget.left` is the base64 the rest of this tree may still draw; the host refuses a tree with more than 2 MiB of images. */
+  async function media(s:any,$:any,e:any,output:any,input:any,scope:string,budget={left:TREE_IMAGE_BUDGET}) {
     if(!s.prefs.images||!s.env?.pictures) return [];
-    const ui=$.ui.resolve(e),l=look(s,),columns=Math.max(1,Math.min(60,(e.viewport?.columns||80)-4));
+    const ui=$.ui.resolve(e),l=look(s,),columns=Math.max(1,Math.min(120,(e.viewport?.columns||80)-4));
     const children=[];
+    const draw=(slot:string,picture:any,stamp='')=>request(s,$,slot,{kind:'image',...picture,stamp,columns,maxRows:40,maxPages:16,...l,style:undefined});
     for(const [i,p] of picturesIn(output,input).entries()) {
-      let stamp='';if(p.path&&!p.base64) try {const stat=await $.fs.stat(p.path);stamp=JSON.stringify([stat.size,stat.mtimeMs]);} catch {continue;}
-      const result=request(s,$,`${scope}:image:${i}`,{kind:'image',...p,stamp,columns,...l,style:undefined});
-      if(result?.pages) children.push(ui.Box({key:`image:${scope}:${i}`,flexDirection:'column',children:[
-        ...pages(s,ui,result,`${scope}:${i}`,p.label),...(p.path?[ui.Link({href:fileLink(p.path),label:p.label})]:[])]}));
+      if(p.path&&s.shown.has(p.path)) continue;
+      const {original,...picture}=p,slot=`${scope}:image:${i}`;
+      let result,saved=false;
+      if(original) {
+        // The full-size copy can be missing or too big to draw; the inline image the model saw always works.
+        try {const stat=await $.fs.stat(original);saved=true;result=draw(`${slot}:original`,{path:original,label:p.label},JSON.stringify([stat.size,stat.mtimeMs]));} catch {}
+        if(!saved||result?.error) result=draw(slot,picture);
+      } else {
+        let stamp='';if(p.path&&!p.base64) try {const stat=await $.fs.stat(p.path);stamp=JSON.stringify([stat.size,stat.mtimeMs]);} catch {continue;}
+        result=draw(slot,picture,stamp);
+      }
+      if(!result?.pages) continue;
+      const fits=spend(result.pages,budget);
+      const left=result.pages.length-fits.length;
+      children.push(ui.Box({key:`image:${scope}:${i}`,flexDirection:'column',children:[
+        ...pages(s,ui,{pages:fits},`${scope}:${i}`,p.label),
+        ...(left?[ui.Text({dimColor:true,children:`${left} more ${left===1?'page':'pages'} not drawn: the terminal takes about 2 MB of images per tool row.`})]:[]),
+        ...(p.path?[ui.Link({href:fileLink(p.path),label:p.label})]:[])]}));
     }
     return children;
   }
@@ -320,7 +369,7 @@ function framed(ui:any,title:string,color:string,body:any,actions:any[]=[]) {
 
 export function register(on:any) {
   const s:any={prefs:{...DEFAULTS},loaded:null,env:null,probe:null,generation:0,cache:new Map(),wanted:new Map(),queue:new Map(),inflight:new Map(),
-    active:0,scheduled:null,poll:null,polling:false,session:'',draft:[],imageDir:null,last:'',shown:new Set(),grouped:new Map(),paths:new Map(),
+    active:0,scheduled:null,poll:null,polling:false,session:'',draft:[],imageDir:null,last:'',shown:new Set(),paths:new Map(),
     expanded:new Map(),pageFiles:new Map(),lastError:'',stopped:false,demo:false,answers:[]};
 
   on('session.start',async($:any,e:any,next:any)=>{
@@ -328,7 +377,9 @@ export function register(on:any) {
     for(const name of ['render','aberrant']) await $.command.register({name,description:'Aberrant: diagrams, image previews and optional Markdown themes',argumentHint:'[on|off|mode|theme|images|mermaid|preview|boxes|tools|copy|doctor|demo]',immediate:true});
     await $.command.register(compactToolsCommand);
     if((await $.session.surfaces()).includes('terminal')) startPoll(s,$);
-    for(const answer of finalAnswers(await $.session.messages())) rememberAnswer(s,answer);
+    const messages=await $.session.messages();
+    for(const answer of finalAnswers(messages)) rememberAnswer(s,answer);
+    for(const m of messages) if(m.role!=='user') noteReplyPictures(s,$,m.text);
     return original;
   });
   // Claude Code marks no message as the turn's last, so final answers come from turn.complete, and from the transcript on resume.
@@ -363,6 +414,7 @@ export function register(on:any) {
     if(s.stopped) startPoll(s,$);
     watchTheme(s,$);
     s.last=e.props.text;
+    noteReplyPictures(s,$,e.props.text);
     const boxed=s.prefs.boxes;
     const text=e.props.text.trim(),final=s.answers.some((answer:string)=>answer.includes(text));
     const box=(node:any,actions:any[]=[])=>!boxed?node:final?framed($.ui.resolve(e),'Claude','briefLabelClaude',node,actions):framed($.ui.resolve(e),'Claude','inactive',node);
@@ -375,12 +427,11 @@ export function register(on:any) {
   });
   on('ui.render',{component:'ToolGroup'},async($:any,e:any,next:any)=>{
     if(e.surface!=='terminal')return next(e);
-    const calls=e.props.calls||[];s.grouped.set(e.requestId,e.props.isExpanded?[]:calls.map((c:any)=>c.tool_use_id));
-    if(s.grouped.size>200)s.grouped.delete(s.grouped.keys().next().value);
+    const calls=e.props.calls||[];
     const original=await next(e);await init(s,$);if(!s.prefs.enabled)return original;
     // An expanded group ends in a blank row, which doubles the top margin of the message box below it.
     if(e.props.isExpanded)return s.prefs.boxes?$.ui.resolve(e).Box({flexDirection:"column",marginBottom:-1,children:[original]}):original;
-    const images=[];for(const c of calls) if(!c.isRunning&&!c.isErrored&&!c.isInterrupted) images.push(...await media(s,$,e,c.output,c.input,`${e.requestId}:${c.tool_use_id}`));
+    const images=[],budget={left:TREE_IMAGE_BUDGET};for(const c of calls) if(!c.isRunning&&!c.isErrored&&!c.isInterrupted&&c.tool!==IN_REPLY_TOOL) images.push(...await media(s,$,e,c.output,c.input,`${e.requestId}:${c.tool_use_id}`,budget));
     const ui=$.ui.resolve(e);
     return indented(s,ui,images.length?ui.Box({flexDirection:'column',children:[original,...images]}):original);
   });
@@ -389,7 +440,6 @@ export function register(on:any) {
     await init(s,$);const ui=$.ui.resolve(e);
     if(!s.prefs.enabled||e.props.isErrored||e.props.tool!=='SendUserFile')return indented(s,ui,original);
     const id=e.props.tool_use_id;
-    if([...s.grouped.values()].some((ids:any)=>ids.includes(id)))return indented(s,ui,original);
     const images=await media(s,$,e,e.props.output,{file_path:s.paths.get(id)},id||e.requestId);
     return indented(s,ui,images.length?ui.Box({flexDirection:'column',children:[original,...images]}):original);
   });
@@ -397,8 +447,7 @@ export function register(on:any) {
     const original=await next(e);if(e.surface!=='terminal')return original;await init(s,$);
     if(!s.prefs.enabled)return original;
     const ui=$.ui.resolve(e),p=e.props,id=p.tool_use_id||e.requestId;
-    const grouped=[...s.grouped.values()].some((ids:any)=>ids.includes(id));
-    const images=!grouped&&!p.isRunning&&!p.isErrored&&!p.isInterrupted&&p.tool!=='SendUserFile'
+    const images=!p.isRunning&&!p.isErrored&&!p.isInterrupted&&p.tool!=='SendUserFile'&&p.tool!==IN_REPLY_TOOL
       ?await media(s,$,e,p.output,p.input,id):[];
     const row=s.prefs.tools==='cards'?ui.Box({flexDirection:'column',borderStyle:'round',borderColor:look(s,).accent,paddingX:1,children:[original]}):original;
     return indented(s,ui,images.length?ui.Box({flexDirection:'column',children:[row,...images]}):row);

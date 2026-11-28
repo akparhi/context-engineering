@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "aberrant": {
+      "type": "stdio",
+      "command": "bun",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/bin/html-render.ts"]
+    }
+  }
+}

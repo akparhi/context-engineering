@@ -16,6 +16,9 @@ export function blocksOf(source: string) {
   // Keep the exact original separately for Copy; raw blocks drive rendering only.
   return parse(source,{numbers:true,paths:true});
 }
+/** A reply paragraph that is only `![alt](/absolute/path)`; aberrant draws it as that picture. */
+export const IMAGE_LINE=/^!\[([^\]]*)\]\((\/\S+)\)\s*$/;
+export const replyPictures=(text:string)=>blocksOf(text).flatMap((b:any)=>b.kind==='paragraph'?IMAGE_LINE.exec(b.raw)?.[2]??[]:[]);
 export function imageHeader(base64: string) {
   if(typeof base64!=='string'||base64.length<44) return null;
   const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
@@ -26,6 +29,8 @@ export function imageHeader(base64: string) {
   const width=uint(16),height=uint(20);
   return width>0&&height>0&&width<=32768&&height<=32768&&width*height<=40000000?{width,height}:null;
 }
+// The host shrinks a tool image to 2000 px for the model and names its full-size copy in the next block.
+const SAVED_TOOL_IMAGE=/^\[Image: source: (\/[^\]\n,]+\/tool-results\/mcp-[^/\]\n,]+\.(?:png|jpe?g|webp))[\],]/i;
 export function picturesIn(output:any,input:any={}) {
   const out:any[]=[];
   if(output?.type==='image'&&typeof output.file?.base64==='string') out.push({base64:output.file.base64,path:input.file_path,label:input.file_path||'Image'});
@@ -33,8 +38,12 @@ export function picturesIn(output:any,input:any={}) {
     if(file.isImage&&typeof file.path==='string'&&file.path.startsWith('/')&&file.pathValidated!==false&&!file.upload_error&&!file.partial_error)
       out.push({path:file.path,label:file.path});
   }
-  if(Array.isArray(output?.content)) for(const part of output.content) {
-    if(part.type==='image'&&typeof part.data==='string') out.push({base64:part.data,label:'Tool screenshot'});
+  const parts=Array.isArray(output)?output:Array.isArray(output?.content)?output.content:[];
+  for(const [i,part] of parts.entries()) {
+    const data=part?.type!=='image'?null:typeof part.data==='string'?part.data:part.source?.type==='base64'?part.source.data:null;
+    if(typeof data!=='string') continue;
+    const original=SAVED_TOOL_IMAGE.exec(parts[i+1]?.type==='text'?parts[i+1].text:'')?.[1];
+    out.push(original?{base64:data,original,label:'Tool screenshot'}:{base64:data,label:'Tool screenshot'});
   }
   return out;
 }

@@ -67,6 +67,18 @@ describe("compact-tools", () => {
     await ui.unmount();
   });
 
+  test("MCP image results show the tool's own text, not the host's saved-image note", async ($, on) => {
+    stubAberrantHost(on);
+    const output = [
+      { type: "image", source: { type: "base64", media_type: "image/png", data: "PRIVATE_BASE64" } },
+      { type: "text", text: "[Image: source: /config/projects/p/s/tool-results/mcp-stub-blob-1.png]" },
+      { type: "text", text: "Rendered the chart" },
+    ];
+    const ui = await $.ui.mount(toolRow("mcp__stub__stub_image", output));
+    expect((await ui.find({ type: "Text", text: /⎿/ }))?.text).toBe("  ⎿ Rendered the chart · 1 non-text item");
+    await ui.unmount();
+  });
+
   test("MCP interruptions keep the native interruption marker", async ($, on) => {
     stubAberrantHost(on);
     on("ui.render", ($, e) => $.ui.resolve(e).Text({ children: "NATIVE INTERRUPTED" }));

@@ -23,7 +23,7 @@ Then in Claude Code:
 ```
 
 The npm dependencies are pinned in `bun.lock`. Install them with
-`bun install --frozen-lockfile` in the plugin directory if diagrams fall back to text. Start a new session if the new command is not listed after reload.
+`bun install --frozen-lockfile` in the plugin directory if diagrams fall back to text or `/mcp` shows the aberrant server failed. Start a new session if the new command is not listed after reload.
 It does not draw in Desktop, regular Chat, or IDE surfaces.
 
 ## Use
@@ -57,6 +57,20 @@ model-visible results remain unchanged.
 Typesetting, graphical paragraphs, font controls, and size controls were removed
 in 0.1.3. Old `auto` and `typeset` preferences migrate to native mode. Mermaid
 previews appear after the unchanged native reply, preserving its source.
+
+## Show HTML pages inline
+
+The plugin ships an MCP server with one tool, `html_render`. Claude passes it a self-contained HTML page, such as a chart, a diagram, a mockup or an artifact page. The tool takes a screenshot and returns it as a PNG. Aberrant draws the PNG inline in the terminal, and Claude gets the same image back.
+
+| Input | Meaning |
+| --- | --- |
+| `html` or `path` | The page as inline HTML, or an absolute path to an `.html` file. Pass exactly one. |
+| `title` | A short title, 1 to 200 characters. |
+| `width` | Page width in CSS px, 240 to 1600. The default is 728. |
+| `theme` | `light`, `dark` or `auto`. `auto` follows the terminal background and uses `light` when it cannot read it. |
+| `height` | Ignored. The image height fits the content, up to 16384 CSS px. |
+
+Pages get theme colors as CSS variables (`--background`, `--foreground`, `--chart-1` to `--chart-5` and more), and the dark theme adds the class `dark` to `html`. Inline pages are saved under `$XDG_CACHE_HOME/aberrant/<version>/html/`. The text block names the saved file, the content height, notes such as clipping, and each console error. The server needs Bun 1.4.5 or later for `Bun.WebView`.
 
 ## Message boxes
 

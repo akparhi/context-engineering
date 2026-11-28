@@ -1,5 +1,5 @@
 import { describe, expect, test, mock } from 'claude-code/testing';
-import { imageHeader, capabilities, replaceNative, previewNumbers, preferences } from '../hooks/core';
+import { imageHeader, capabilities, replaceNative, previewNumbers, preferences, picturesIn } from '../hooks/core';
 
 const MSG={plugin:'aberrant',surface:'terminal',component:'AssistantMessage',requestId:'reply-1',viewport:{columns:90,rows:40,isFullscreen:true},
   props:{text:'# Heading\n\nHello **world**.\n\n```rust\nlet answer = 42;\n```',isFirstOfReply:true,isSummary:false}} as const;
@@ -68,6 +68,23 @@ describe('Aberrant',()=>{
     expect(imageHeader('iVBORw==')).toBeNull();
     expect(previewNumbers('[Image #1] [Image #2] [Image #1]')).toEqual([1,2]);
   });
+  test('tool images are found in API blocks, MCP blocks, and the host\'s full-size copy',()=>{
+    const api={type:'image',source:{type:'base64',media_type:'image/png',data:'API_PNG'}};
+    expect(picturesIn([api,{type:'text',text:'Rendered'}])).toEqual([{base64:'API_PNG',label:'Tool screenshot'}]);
+    expect(picturesIn({content:[{type:'image',data:'MCP_PNG',mimeType:'image/png'}]})).toEqual([{base64:'MCP_PNG',label:'Tool screenshot'}]);
+    const saved='/c/projects/p/s/tool-results/mcp-x-blob-1.png';
+    expect(picturesIn([api,{type:'text',text:`[Image: source: ${saved}, original 1456x5488, displayed at 531x2000. Multiply coordinates by 2.74 to map to original image.]`}]))
+      .toEqual([{base64:'API_PNG',original:saved,label:'Tool screenshot'}]);
+    expect(picturesIn([api,{type:'text',text:`[Image: source: ${saved}]`}])).toEqual([{base64:'API_PNG',original:saved,label:'Tool screenshot'}]);
+    expect(picturesIn([api,{type:'text',text:'[Image: source: /etc/secret.png]'}])).toEqual([{base64:'API_PNG',label:'Tool screenshot'}]);
+    expect(picturesIn([api,{type:'text',text:'[Image: source: /c/p/tool-results/notes.png]'}])).toEqual([{base64:'API_PNG',label:'Tool screenshot'}]);
+  });
+  test('tool results without inline image data draw nothing',()=>{
+    expect(picturesIn([{type:'image',source:{type:'url',url:'https://example.com/a.png'}}])).toEqual([]);
+    expect(picturesIn([{type:'text',text:'No image here'}])).toEqual([]);
+    expect(picturesIn({content:[{type:'text',text:'No image here'}]})).toEqual([]);
+    expect(picturesIn(undefined)).toEqual([]);
+  });
   test('unverified multiplexer graphics fall back to text',()=>{
     expect(capabilities({TERM_PROGRAM:'ghostty',TMUX:'yes'}).pictures).toBe(false);
     expect(capabilities({TERM_PROGRAM:'ghostty'}).pictures).toBe(true);
@@ -112,6 +129,53 @@ describe('Aberrant',()=>{
     const result=await $.ui.mount({...MSG,component:'ToolResult',requestId:'read-1',props:{tool:'Read',tool_use_id:'read-1',output,isErrored:false}});
     expect(await result.find({type:'Image'})).toBeUndefined();
     await result.unmount();await ui.unmount();
+  });
+  test('MCP media draws the host\'s full-size copy, or the inline image when that copy is gone or will not draw',async($,on)=>{
+    const h=host(on,{}, {graphical:true,process:true,render:true});
+    const sent:any[]=[];let copy='works';
+    on('process.run',(_,e)=>{const req=JSON.parse(e.init?.stdin||'{}');if(req.kind==='image') sent.push(req.path??req.base64);
+      const broken=req.path&&copy==='broken';
+      return {value:{exitCode:0,stdout:JSON.stringify(req.kind==='probe'?{typst:'typst',cell:{},colors:{}}:broken?{error:'Image too large or not a file'}:{pages:[{file:'/fixture/page.png',columns:20,rows:5}]}),stderr:''}};});
+    on('fs.read',()=>({value:{base64:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aJ1sAAAAASUVORK5CYII='}}));
+    on('fs.stat',()=>copy==='gone'?{deny:'ENOENT: no such file'}:{value:{kind:'file',size:20,mtimeMs:1,isLink:false}});
+    on('ui.render',($,e)=>$.ui.resolve(e).Text({children:'NATIVE_TOOL_ROW'}));
+    for(copy of ['works','broken','gone']) {
+      const saved=`/fixture/tool-results/mcp-${copy}.png`;
+      const output=[{type:'image',source:{type:'base64',media_type:'image/png',data:`${copy}_PNG`}},{type:'text',text:`[Image: source: ${saved}]`}];
+      const ui=await $.ui.mount({...MSG,component:'ToolUse',requestId:copy,props:{tool:'mcp__x__shot',tool_use_id:copy,input:{},output,isRunning:false,isErrored:false,isInterrupted:false}});
+      for(let i=0;i<2;i++) {await h.clock.advance(500);await ui.redraw();}
+      expect(await ui.find({type:'Image'})).toBeDefined();
+      await ui.unmount();
+    }
+    expect(sent).toEqual(['/fixture/tool-results/mcp-works.png','/fixture/tool-results/mcp-broken.png','broken_PNG','gone_PNG']);
+  });
+  test('a tool row draws pages until the host\'s image limit and counts the rest',async($,on)=>{
+    const h=host(on,{}, {graphical:true,process:true,render:true});
+    on('process.run',(_,e)=>{const req=JSON.parse(e.init?.stdin||'{}');
+      return {value:{exitCode:0,stdout:JSON.stringify(req.kind==='probe'?{typst:'typst',cell:{},colors:{}}:{pages:[0,1,2].map(i=>({file:`/fixture/page-${i}.png`,columns:20,rows:5}))}),stderr:''}};});
+    on('fs.read',()=>({value:{base64:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwC'.padEnd(900_000,'A')}}));
+    on('ui.render',($,e)=>$.ui.resolve(e).Text({children:'NATIVE_TOOL_ROW'}));
+    const output=[{type:'image',source:{type:'base64',media_type:'image/png',data:'TALL_PNG'}}];
+    const ui=await $.ui.mount({...MSG,component:'ToolUse',requestId:'tall',props:{tool:'mcp__x__shot',tool_use_id:'tall',input:{},output,isRunning:false,isErrored:false,isInterrupted:false}});
+    for(let i=0;i<2;i++) {await h.clock.advance(500);await ui.redraw();}
+    expect((await ui.findAll({type:'Image'})).length).toBe(2);
+    expect(await ui.find({type:'Text',text:'1 more page not drawn: the terminal takes about 2 MB of images per tool row.'})).toBeDefined();
+    await ui.unmount();
+  });
+  test('a call drawn folded in its group keeps its image when shown as its own expanded row',async($,on)=>{
+    const h=host(on,{}, {graphical:true,process:true,render:true});
+    on('process.run',(_,e)=>({value:{exitCode:0,stdout:JSON.stringify(JSON.parse(e.init?.stdin||'{}').kind==='probe'?{typst:'typst',cell:{},colors:{}}:{pages:[{file:'/fixture/page.png',columns:20,rows:5}]}),stderr:'',isStdoutTruncated:false,isStderrTruncated:false}}));
+    on('fs.read',()=>({value:{base64:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aJ1sAAAAASUVORK5CYII='}}));
+    on('ui.render',($,e)=>$.ui.resolve(e).Text({children:'NATIVE_ROW'}));
+    const call={tool:'mcp__x__shot',tool_use_id:'shot',input:{},output:[{type:'image',source:{type:'base64',media_type:'image/png',data:'SHOT_PNG'}}],isRunning:false,isErrored:false,isInterrupted:false};
+    const group=await $.ui.mount({...MSG,component:'ToolGroup',requestId:'collapsed-1',props:{calls:[call],isActive:false,isExpanded:false}} as any);
+    for(let i=0;i<2;i++) {await h.clock.advance(500);await group.redraw();}
+    expect((await group.findAll({type:'Image'})).length).toBe(1);
+    // Fullscreen ctrl+o draws each call as its own row and no ToolGroup.
+    const row=await $.ui.mount({...MSG,component:'ToolUse',requestId:'shot',props:{...call,isExpanded:true}});
+    for(let i=0;i<2;i++) {await h.clock.advance(500);await row.redraw();}
+    expect((await row.findAll({type:'Image'})).length).toBe(1);
+    await row.unmount();await group.unmount();
   });
   test('clear invalidates an in-flight graphical job',async($,on)=>{
     const h=host(on,{}, {graphical:true,process:true});
@@ -339,5 +403,64 @@ describe('terminal theme presets',()=>{
     on('process.run',()=>({value:{exitCode:0,stdout:JSON.stringify({colors}),stderr:'',isStdoutTruncated:false,isStderrTruncated:false}}));
     await $.ui.render(MSG);
     expect((await $.command.run({command:'render',args:'doctor'})).text).toContain('Hurtado → terminal palette');
+  });
+});
+
+describe('pictures in the reply',()=>{
+  const PIXEL='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aJ1sAAAAASUVORK5CYII=';
+  const HTML_RENDER='mcp__plugin_aberrant_aberrant__html_render';
+  /** A graphical terminal whose renderer draws every image as one page, recording the paths it was asked for. */
+  function graphical(on:any,mode:string) {
+    const h=host(on,{mode},{graphical:true,process:true,render:true}),drawn:string[]=[];
+    on('process.run',(_:any,e:any)=>{const req=JSON.parse(e.init?.stdin||'{}');if(req.kind==='image')drawn.push(req.path??req.base64);
+      return {value:{exitCode:0,stdout:JSON.stringify(req.kind==='probe'?{typst:'typst',cell:{},colors:{}}:{pages:[{file:'/fixture/page.png',columns:20,rows:5}]}),stderr:''}};});
+    on('fs.read',()=>({value:{base64:PIXEL}}));
+    on('fs.stat',()=>({value:{kind:'file',size:20,mtimeMs:1,isLink:false}}));
+    // A reply's native text sits in an engine node that text mode replaces; NATIVE_ROW marks what the host drew around it.
+    on('ui.render',($:any,e:any)=>{const ui=$.ui.resolve(e),native=ui.Text({children:'NATIVE_ROW'});
+      return e.component==='AssistantMessage'?ui.Box({children:[{type:'engine',ref:0},native]}):native;});
+    return {...h,drawn};
+  }
+  const settle=async(h:any,...uis:any[])=>{for(let i=0;i<2;i++){await h.clock.advance(500);for(const ui of uis)await ui.redraw();}};
+  const reply=(text:string)=>({...MSG,requestId:'reply-pic',props:{...MSG.props,text}});
+  const row=(tool:string,id:string,input:any,output:any)=>({...MSG,component:'ToolUse',requestId:id,props:{tool,tool_use_id:id,input,output,isRunning:false,isErrored:false,isInterrupted:false}});
+  const mcpImage=(data:string)=>[{type:'image',source:{type:'base64',media_type:'image/png',data}}];
+
+  for(const mode of ['native','text']) test(`${mode} mode draws an image line as its picture`,async($,on)=>{
+    const h=graphical(on,mode);
+    const ui=await $.ui.mount(reply('Here is the chart.\n\n![Sales chart](/fixture/chart.png)'));
+    await settle(h,ui);
+    expect((await ui.findAll({type:'Image'})).length).toBe(1);
+    expect(h.drawn).toEqual(['/fixture/chart.png']);
+    await ui.unmount();
+  });
+  test('an image line draws nothing with images off',async($,on)=>{
+    const h=graphical(on,'native');await $.command.run({command:'render',args:'images off'});
+    const ui=await $.ui.mount(reply('![Sales chart](/fixture/chart.png)'));
+    await settle(h,ui);
+    expect(await ui.find({type:'Image'})).toBeUndefined();
+    await ui.unmount();
+  });
+  test('an html_render row draws no picture, folded or expanded, while other MCP rows still do',async($,on)=>{
+    const h=graphical(on,'native');
+    const html=row(HTML_RENDER,'html-1',{title:'Card'},mcpImage('HTML_PNG')).props,other=row('mcp__x__shot','shot-1',{},mcpImage('SHOT_PNG')).props;
+    const group=await $.ui.mount({...MSG,component:'ToolGroup',requestId:'group-1',props:{calls:[html,other],isActive:false,isExpanded:false}} as any);
+    const expanded=await $.ui.mount(row(HTML_RENDER,'html-1',{title:'Card'},mcpImage('HTML_PNG')));
+    await settle(h,group,expanded);
+    expect((await group.findAll({type:'Image'})).length).toBe(1);
+    expect(await expanded.find({type:'Image'})).toBeUndefined();
+    expect(h.drawn).toEqual(['SHOT_PNG']);
+    await expanded.unmount();await group.unmount();
+  });
+  test('a file the reply shows leaves its Read row, so it draws once',async($,on)=>{
+    const h=graphical(on,'native');
+    const read=await $.ui.mount(row('Read','read-gen',{file_path:'/fixture/gen.png'},{type:'image',file:{type:'image/png',base64:PIXEL}}));
+    await settle(h,read);
+    expect((await read.findAll({type:'Image'})).length).toBe(1);
+    const answer=await $.ui.mount(reply('Generated and checked it.\n\n![Logo](/fixture/gen.png)'));
+    await settle(h,read,answer);
+    expect(await read.find({type:'Image'})).toBeUndefined();
+    expect((await answer.findAll({type:'Image'})).length).toBe(1);
+    await answer.unmount();await read.unmount();
   });
 });

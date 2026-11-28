@@ -70,9 +70,12 @@ function isInterruption(output) {
   return typeof output === "string" && /^(?:Error:\s*)?\[(?:Request interrupted|Tool call )/i.test(output.trim());
 }
 
+// The host notes where it saved each image a tool returns; the tool's own text makes the better label.
+const HOST_IMAGE_NOTE = /^\[Image: source: \//;
+
 function mcpResultLabel(output, failed) {
   const blocks = Array.isArray(output) ? output : Array.isArray(output?.content) ? output.content : [];
-  const texts = typeof output === "string" ? [output] : blocks.filter(block => block?.type === "text" && typeof block.text === "string").map(block => block.text);
+  const texts = typeof output === "string" ? [output] : blocks.filter(block => block?.type === "text" && typeof block.text === "string" && !HOST_IMAGE_NOTE.test(block.text)).map(block => block.text);
   const lines = texts.flatMap(text => text.split(/\r?\n/)).map(oneLine).filter(Boolean);
   const attachments = blocks.filter(block => block?.type !== "text").length;
   const first = failed ? lines[0]?.replace(/^Error:\s*/i, "") : lines[0];

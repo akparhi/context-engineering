@@ -48,6 +48,32 @@ test('tall draft thumbnails obey the available row budget',async()=>{
   assert.ok(r.pages.every(p=>p.rows<=3&&p.columns<=64));
 });
 
+test('tall tool images split into pages whose 12 px text stays at least 10 px',async()=>{
+  // Each fixture is a 728 CSS px page shot at DPR 2, so its smallest 12 px text is 24 px in the PNG.
+  for(const name of ['trace-728.png','endpoints-728.png']) for(const columns of [60,116]) {
+    const file=fileURLToPath(new URL(`fixtures/${name}`,import.meta.url)),{width}=pngHeader(fs.readFileSync(file));
+    const r=await work({...common,kind:'image',path:file,columns,cellRatio:2,maxRows:40,maxPages:16});
+    assert.ok(r.pages.length<=16,`${name} at ${columns} columns: ${r.pages.length} pages`);
+    for(const page of r.pages) {
+      assert.ok(24*page.width/width>=10,`${name} at ${columns} columns draws text at ${(24*page.width/width).toFixed(1)} px`);
+      assert.ok(page.rows<=40,`${name} page is ${page.rows} rows`);
+      assert.ok(fs.statSync(page.file).size<=1500000,`${name} page is ${fs.statSync(page.file).size} bytes`);
+    }
+  }
+});
+test('tall images fit the page budget by the rows their pixels really fill',{timeout:60000},async()=>{
+  for(const [width,height] of [[1456,27440],[13,15360]]) {
+    const tall=new PNG({width,height});tall.data.fill(255);
+    const r=await work({...common,kind:'image',base64:PNG.sync.write(tall).toString('base64'),columns:76,cellRatio:2,maxRows:40,maxPages:16});
+    assert.ok(r.pages.length>=1&&r.pages.length<=16,`${width}x${height}: ${r.pages.length} pages`);
+    for(const page of r.pages) assert.ok(page.height/(page.width/page.columns*2)<=40,`${width}x${height} page fills ${(page.height/(page.width/page.columns*2)).toFixed(1)} rows`);
+  }
+});
+test('an image too detailed for one transfer is drawn smaller instead of failing',async()=>{
+  const noise=new PNG({width:1440,height:1800});crypto.getRandomValues(noise.data);
+  const r=await work({...common,kind:'image',base64:PNG.sync.write(noise).toString('base64'),columns:120,maxRows:40});
+  assert.ok(r.pages.every(p=>fs.statSync(p.file).size<=1500000));
+});
 test('worker entry point runs when launched through a symlinked directory',()=>{
   const alias=path.join(scratch,'worker-alias');
   fs.symlinkSync(path.dirname(fileURLToPath(new URL('../bin/worker.mjs',import.meta.url))),alias,'dir');

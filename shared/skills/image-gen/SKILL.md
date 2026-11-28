@@ -56,5 +56,5 @@ Name the orientation in the prompt too ("portrait poster", "wide banner"); it re
 - Derived assets (favicon sizes, app icons, thumbnails): generate one master, then downscale locally rather than generating each size.
 - An edit of a user's file goes next to the original with a descriptive suffix (`product-mug-blue-bg.png`).
 - Anything else goes in `/tmp/`.
-- After it succeeds, Read the saved file to check it before reporting, and say in the reply that you checked it. If it misses, refine the prompt or edit with `--image` and try again.
+- After it succeeds, Read the saved file to check it before reporting, and say in the reply that you checked it. Show it by putting `![<what it shows>](<absolute path>)` on its own line in the reply. If it misses, refine the prompt or edit with `--image` and try again.
 - Deliver what was asked. Offer extra variants, sizes or wiring (manifests, `.ico`) in the reply instead of building them unasked.
