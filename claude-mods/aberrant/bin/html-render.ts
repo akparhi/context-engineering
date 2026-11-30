@@ -106,6 +106,9 @@ function withPrelude(html: string, baseHref?: string) {
 }
 
 let view: Bun.WebView | undefined;
+let idle: ReturnType<typeof setTimeout> | undefined;
+// The web view holds a WebKit helper process of 60-80 MB, so close it between bursts of renders.
+const VIEW_IDLE_MS = 60_000;
 let queue: Promise<unknown> = Promise.resolve();
 
 type Shot = { png: Uint8Array; contentHeight: number; errors: string[]; notes: string[] };
@@ -118,6 +121,7 @@ const ERRORS = 'JSON.stringify(window.__aberrantErrors||[])';
 const MUTED = 'Uncaught Script error.';
 
 async function shoot(file: string, width: number, theme: Theme): Promise<Shot> {
+  clearTimeout(idle);
   view ??= new Bun.WebView({ width, height: 1 });
   const notes: string[] = [];
   // Laid out 1 px tall, the document is as tall as its content rather than the frame.
@@ -190,7 +194,10 @@ export async function render(input: Input) {
   }
   const page = path.join(dir, `.render-${id}.html`);
   fs.writeFileSync(page, withPrelude(source, baseHref), { mode: 0o600 });
-  const run = queue.then(() => shoot(page, width, theme));
+  const run = queue.then(() => shoot(page, width, theme)).finally(() => {
+    idle = setTimeout(() => { view?.close(); view = undefined; }, Number(process.env.ABERRANT_VIEW_IDLE_MS) || VIEW_IDLE_MS);
+    idle.unref();
+  });
   queue = run.catch(() => {});
   try {
     const shot = await run;

@@ -138,3 +138,16 @@ test('a render deletes files beyond the newest 192 once they are over two minute
   expect(left.length).toBeLessThanOrEqual(193);
   expect(left).toContain('fresh.png');
 });
+
+test('the web view closes after the idle time, ending its WebKit processes, and a later render opens it again', async () => {
+  const webkit = async () => (await Bun.$`pgrep -f WebKit.WebContent`.nothrow().text()).trim().split('\n').filter(Boolean).length;
+  process.env.ABERRANT_VIEW_IDLE_MS = '300';
+  try {
+    await call({ html: '<p>Idle</p>' });
+    const open = await webkit();
+    await Bun.sleep(3000);
+    expect(await webkit()).toBeLessThan(open);
+    const { size } = parts(await call({ html: '<p>Again</p>' }));
+    expect(size?.width).toBeGreaterThan(0);
+  } finally { delete process.env.ABERRANT_VIEW_IDLE_MS; }
+});
