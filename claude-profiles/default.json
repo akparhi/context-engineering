@@ -76,9 +76,7 @@
       "ReadMcpResourceTool",
       "ReadMcpResourceDirTool",
       "Agent(statusline-setup)",
-      "Agent(claude-code-guide)",
-      "Agent(plugin-dev:plugin-validator)",
-      "Agent(plugin-dev:agent-creator)"
+      "Agent(claude-code-guide)"
     ],
     "defaultMode": "bypassPermissions"
   },
@@ -146,7 +144,7 @@
     "telemetry@builtin": false,
     "cc-plugin-privacy@builtin": false,
     "context7@claude-plugins-official": false,
-    "skill-creator@claude-plugins-official": true,
+    "skill-creator@claude-plugins-official": false,
     "switchboard@akparhi": true,
     "bureau@akparhi": true,
     "aberrant@akparhi": true
