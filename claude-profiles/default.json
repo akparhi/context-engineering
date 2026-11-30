@@ -6,6 +6,7 @@
     "ANTHROPIC_BASE_URL": "http://127.0.0.1:8317",
     "ANTHROPIC_AUTH_TOKEN": "123456",
     "CLAUDE_CODE_PROMPT_CACHE_TTL": "1h",
+    "CLAUDE_CODE_ENABLE_TASKS": "0",
     "CLAUDE_CODE_ENABLE_TODO_TOOLS": "1",
     "ANTHROPIC_DEFAULT_FABLE_MODEL": "claude-fable-5-2[1m]",
     "ANTHROPIC_DEFAULT_OPUS_MODEL": "claude-opus-5-5[1m]",
@@ -32,6 +33,7 @@
     "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "40"
   },
   "attribution": {
+    "pr": "",
     "sessionUrl": false
   },
   "permissions": {
@@ -74,7 +76,9 @@
       "ReadMcpResourceTool",
       "ReadMcpResourceDirTool",
       "Agent(statusline-setup)",
-      "Agent(claude-code-guide)"
+      "Agent(claude-code-guide)",
+      "Agent(plugin-dev:plugin-validator)",
+      "Agent(plugin-dev:agent-creator)"
     ],
     "defaultMode": "bypassPermissions"
   },
@@ -250,7 +254,7 @@
     "switchboard@akparhi": {
       "options": {
         "fast": true,
-        "gpt_effort": "medium",
+        "gpt_effort": "high",
         "astra": true,
         "sol": true,
         "terra": true,
@@ -277,6 +281,5 @@
   "fileCheckpointingEnabled": false,
   "terminalProgressBarEnabled": false,
   "crossSessionInbound": "refuse",
-  "tipsEnabled": false,
-  "model": "sonnet"
+  "tipsEnabled": false
 }
