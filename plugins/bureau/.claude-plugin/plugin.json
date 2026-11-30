@@ -2,7 +2,7 @@
   "name": "bureau",
   "displayName": "bureau",
   "icon": "./assets/bureau-icon.png",
-  "version": "0.9.23",
+  "version": "0.9.24",
   "description": "Hybrid of superpowers + pstack workflows, for claude-code.",
   "author": {
     "name": "Anand Kumar Parhi"
@@ -28,7 +28,7 @@
     "default_model": {
       "type": "string",
       "title": "Default model",
-      "description": "Model for the default tier, used by: feature, refactoring; bug-fix; perf-issue; judgment and prose; how explainer; why investigators; why synthesizer; swarm workers. With fast mode on: feature, refactoring; perf-issue; judgment and prose; swarm workers. astra and sol need the switchboard plugin.",
+      "description": "Model for the default tier, used by: feature, refactoring; bug-fix; perf-issue; judgment and prose; how explainer; why investigators; why synthesizer; swarm workers. With fast mode on: feature, refactoring; bug-fix; perf-issue; judgment and prose; swarm workers. astra and sol need the switchboard plugin.",
       "options": [
         "models.json: opus",
         "fable",
@@ -76,7 +76,7 @@
     "worker_model": {
       "type": "string",
       "title": "Worker model",
-      "description": "Model for the worker tier, used by: hillclimb; trivial edits; how explorer; retro investigator; no-comments reviewer. With fast mode on: bug-fix; hillclimb; trivial edits; how explorer; how explainer; why investigators; why synthesizer; retro investigator; no-comments reviewer. astra and sol need the switchboard plugin.",
+      "description": "Model for the worker tier, used by: hillclimb; trivial edits; how explorer; retro investigator; no-comments reviewer. With fast mode on: hillclimb; trivial edits; how explorer; how explainer; why investigators; why synthesizer; retro investigator; no-comments reviewer. astra and sol need the switchboard plugin.",
       "options": [
         "models.json: sonnet",
         "fable",
@@ -89,10 +89,10 @@
       ],
       "default": "models.json: sonnet"
     },
-    "skillprose_model": {
+    "smartest_model": {
       "type": "string",
-      "title": "Skillprose model",
-      "description": "Model for the skillprose tier, used by: skill writer; skill reviewer. With fast mode on: skill writer; skill reviewer. astra and sol need the switchboard plugin.",
+      "title": "Smartest model",
+      "description": "Model for the smartest tier, used by: skill authoring. With fast mode on: skill authoring. astra and sol need the switchboard plugin.",
       "options": [
         "models.json: fable",
         "fable",
@@ -249,12 +249,12 @@
       ],
       "default": "models.json: default (opus) @medium"
     },
-    "role_skill_writer": {
+    "role_skill_authoring": {
       "type": "string",
-      "title": "Role: skill writer",
-      "description": "Model for this hotline role. The models.json value follows the skillprose tier, including its /config value. A /config model keeps the models.json effort. astra and sol need the switchboard plugin.",
+      "title": "Role: skill authoring",
+      "description": "Model for this skill-authoring role. The models.json value follows the smartest tier, including its /config value. A /config model keeps the models.json effort. astra and sol need the switchboard plugin.",
       "options": [
-        "models.json: skillprose (fable) @medium",
+        "models.json: smartest (fable) @medium",
         "fable",
         "opus",
         "sonnet",
@@ -263,23 +263,7 @@
         "astra",
         "sol"
       ],
-      "default": "models.json: skillprose (fable) @medium"
-    },
-    "role_skill_reviewer": {
-      "type": "string",
-      "title": "Role: skill reviewer",
-      "description": "Model for this hotline role. The models.json value follows the skillprose tier, including its /config value. A /config model keeps the models.json effort. astra and sol need the switchboard plugin.",
-      "options": [
-        "models.json: skillprose (fable) @low",
-        "fable",
-        "opus",
-        "sonnet",
-        "haiku",
-        "inherit-parent",
-        "astra",
-        "sol"
-      ],
-      "default": "models.json: skillprose (fable) @low"
+      "default": "models.json: smartest (fable) @medium"
     },
     "role_strongest_judgment": {
       "type": "string",

@@ -7,3 +7,4 @@ docs/superpowers/plans/archive/
 research
 shared/skills/synced
 *.profraw
+__pycache__

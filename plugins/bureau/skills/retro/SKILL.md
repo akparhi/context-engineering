@@ -74,7 +74,7 @@ Rank by severity. For each fix, name the cause, the file, the edit, and how to r
 Prefer structure over text, per the **principle-encode-lessons-in-structure** skill. Use this order:
 
 1. A check: a hook, a lint rule, a test, or a CI job.
-2. A skill edit, through `plugin-dev:skill-development`.
+2. A skill edit, through the **skill-authoring** skill.
 3. A review rule in the reviewer's instructions: a review agent definition or a review skill.
 4. CLAUDE.md or AGENTS.md, and only for a navigation pointer.
 

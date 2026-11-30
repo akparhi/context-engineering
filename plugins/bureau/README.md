@@ -24,4 +24,4 @@ bureau has no server or telemetry. The codegraph MCP server runs locally, and bu
 
 ## License
 
-MIT. bureau's modifications and additions are © 2026 Anand Kumar Parhi. The pstack-claude port is © 2026 Michael Denyer, original pstack © 2026 Lauren Tan, and imported cursor-team-kit skills © 2026 Cursor. The license texts and [NOTICE.md](skills/hotline/references/licenses/NOTICE.md) are in [`skills/hotline/references/licenses/`](skills/hotline/references/licenses/).
+MIT. bureau's modifications and additions are © 2026 Anand Kumar Parhi. The pstack-claude port is © 2026 Michael Denyer, original pstack © 2026 Lauren Tan, and imported cursor-team-kit skills © 2026 Cursor. The guides under `skills/skill-authoring/references/` are Anthropic's, under the Apache License 2.0. The license texts and [NOTICE.md](skills/hotline/references/licenses/NOTICE.md) are in [`skills/hotline/references/licenses/`](skills/hotline/references/licenses/), and the Apache text is in [`skills/skill-authoring/references/LICENSE`](skills/skill-authoring/references/LICENSE).

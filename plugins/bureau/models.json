@@ -4,7 +4,7 @@
     "default": "opus",
     "worker": "sonnet",
     "fast": "haiku",
-    "skillprose": "fable",
+    "smartest": "fable",
     "panel": [
       "opus",
       "sonnet"
@@ -32,7 +32,7 @@
     {
       "role": "bug-fix",
       "models": "default @medium",
-      "fast": "worker @high",
+      "fast": "default @low",
       "skill": "hotline"
     },
     {
@@ -44,26 +44,20 @@
     {
       "role": "hillclimb",
       "models": "worker @medium",
-      "fast": "worker @low",
+      "fast": "worker @medium",
       "skill": "hotline"
     },
     {
       "role": "judgment and prose",
       "models": "default @medium",
-      "fast": "default @medium",
+      "fast": "default @low",
       "skill": "hotline"
     },
     {
-      "role": "skill writer",
-      "models": "skillprose @medium",
-      "fast": "skillprose @medium",
-      "skill": "hotline"
-    },
-    {
-      "role": "skill reviewer",
-      "models": "skillprose @low",
-      "fast": "skillprose @low",
-      "skill": "hotline"
+      "role": "skill authoring",
+      "models": "smartest @medium",
+      "fast": "smartest @low",
+      "skill": "skill-authoring"
     },
     {
       "role": "strongest judgment",

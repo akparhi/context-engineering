@@ -38,7 +38,7 @@ When the intent is specific, enter that skill directly. Invoke every skill liste
 - **Reviewing a change.**
     - **Code:** `bureau:review` for parallel correctness and code-quality review. Two fix-forwards per changeset at most.
     - **Specs, plans, and complex architecture or code changes:** `bureau:interrogate` for a multi-model adversarial review.
-- **Writing or editing a skill.** Follow hotline's Authoring or modifying a skill playbook (`playbooks/authoring-a-skill.md`) to bureau's standard, and run `bureau:unslop` on every line you add.
+- **Writing or editing a skill or an agent file.** Use `bureau:skill-authoring`.
 - **Before every commit or PR.** Run `bureau:deslop` on the diff.
 - **Pull requests.** Use `bureau:pr` to create, update, or tidy one. Use `bureau:babysit` after it opens, `bureau:fix-ci` for failing checks, `bureau:get-pr-comments` for review comments, and `bureau:fix-merge-conflicts` for merge conflicts.
 - **TypeScript.** Use `bureau:typescript-best-practices` when reading or editing `.ts` or `.tsx` files.

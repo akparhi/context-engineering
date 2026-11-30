@@ -69,6 +69,7 @@ The default answer is `/hotline`, which runs most of the others when its steps n
 | Strip comments before review, using a reviewer that didn't write them | [`/no-comments`](../no-comments/SKILL.md) |
 | Open or tidy a PR with a description and commits a reviewer can follow | [`/pr`](../pr/SKILL.md) |
 | Clean AI tells out of prose | [`/unslop`](../unslop/SKILL.md) |
+| Write or change a skill or an agent file to bureau's standard | [`/skill-authoring`](../skill-authoring/SKILL.md) |
 | Write docs, an RFC, a README, a PR description, or a commit message to a standard | [`/technical-writing`](../technical-writing/SKILL.md) |
 | Give agents a scripted way to drive the app and prove behavior | [`/create-verification-skill`](../create-verification-skill/SKILL.md) |
 | Bring a verification skill and its feature map back in line with the app | [`/maintain-verification-skill`](../maintain-verification-skill/SKILL.md) |
@@ -102,7 +103,7 @@ Close calls:
 Not in bureau:
 
 - The Cursor driver skills have no port. The driver policy in hotline's Non-negotiables names the Claude Code equivalents, the `run` skill and a project `verify` skill.
-- `/loop` is a Claude Code bundled skill, and the **plugin-dev:skill-development** skill is Claude Code's skill-authoring guidance.
+- `/loop` is a Claude Code bundled skill.
 - bureau has no orchestrate skill. Orchestrate is a `/hotline` playbook. If the slash menu shows an orchestrate command, another plugin provides it.
 - bureau has no setup skill. Model choices live in [`models.json`](../../models.json) and `/config`.
 
