@@ -263,11 +263,7 @@ export type MergeBlocker =
     };
 export type QueryFailure =
   | {
-      readonly kind:
-        | "deadline"
-        | "spawn-failed"
-        | "unsupported-gh"
-        | "graphql-refused";
+      readonly kind: "deadline" | "spawn-failed" | "unsupported-gh";
       readonly retryable: false;
       readonly detail: string;
     }
