@@ -146,8 +146,8 @@
     "context7@claude-plugins-official": false,
     "skill-creator@claude-plugins-official": false,
     "switchboard@akparhi": true,
-    "bureau@akparhi": true,
-    "aberrant@akparhi": true
+    "aberrant@akparhi": true,
+    "bureau@akparhi": true
   },
   "extraKnownMarketplaces": {
     "akparhi": {
@@ -204,7 +204,6 @@
       "Consulting the Former",
       "Cleansing a Control Point",
       "Containing the Hiss",
-      "Resisting the Hiss",
       "Stabilizing a Threshold",
       "Crossing a Threshold",
       "Entering the Astral Plane",
@@ -235,7 +234,23 @@
       "Correlating synchronicities",
       "Recalibrating resonance",
       "Fixing the ventilation",
-      "Taking the elevator nowhere"
+      "Taking the elevator nowhere",
+      "Reshaping the Aberrant",
+      "Mapping the Patterning",
+      "Stepping through a Dimensional Fault",
+      "Closing a Dimensional Fault",
+      "Facing a Resonant",
+      "Classifying an Altered World Event",
+      "Classifying an Altered World Event",
+      "Classifying an Altered World Event",
+      "Classifying an Altered World Event",
+      "Classifying an Altered World Event",
+      "Classifying an Altered World Event",
+      "Classifying an Altered World Event",
+      "Classifying an Altered World Event",
+      "Classifying an Altered World Event",
+      "Classifying an Altered World Event",
+      "Classifying an Altered World Event"
     ]
   },
   "alwaysThinkingEnabled": false,
