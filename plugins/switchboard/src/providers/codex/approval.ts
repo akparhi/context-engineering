@@ -9,9 +9,9 @@ import type {
 } from '../../gateway/approval.ts';
 import { NativeApprovalBridge } from '../../gateway/approval.ts';
 import type { GatewayFetch } from '../../gateway/fetch.ts';
-import { codexRequest } from './auth.ts';
 import { openaiSlug } from './models.ts';
 import { readSse } from './responses.ts';
+import { type CodexProxy, codexFetch } from './upstream.ts';
 
 const REVIEW_FAILURE_EVENTS: readonly unknown[] = [
   'response.failed',
@@ -19,7 +19,6 @@ const REVIEW_FAILURE_EVENTS: readonly unknown[] = [
   'response.refusal.delta',
   'error',
 ];
-const endpoint = 'https://chatgpt.com/backend-api/codex';
 const record = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value);
 
@@ -27,16 +26,13 @@ const record = (value: unknown): value is Record<string, unknown> =>
 export async function discoverOpenAIReviewer(
   authFile: string,
   fetchImpl: GatewayFetch = fetch as GatewayFetch,
+  proxy?: CodexProxy,
 ): Promise<boolean> {
-  const signal = AbortSignal.timeout(10000);
-  const response = await codexRequest(authFile, signal, (headers) =>
-    fetchImpl(`${endpoint}/models?client_version=0.155.0`, {
-      method: 'GET',
-      headers: { ...headers },
-      signal,
-      redirect: 'error',
-    }),
-  );
+  const response = await codexFetch({ authFile, proxy, fetchImpl }, '/models?client_version=0.155.0', {
+    method: 'GET',
+    headers: {},
+    signal: AbortSignal.timeout(10000),
+  });
   if (!response.ok) {
     await response.body?.cancel();
     return false;
@@ -110,6 +106,7 @@ export async function createOpenAIApproval(
   authFile: string,
   cwd: string,
   fetchImpl: GatewayFetch = fetch as GatewayFetch,
+  proxy?: CodexProxy,
 ) {
   const [policy, template] = await Promise.all([
     readFile(new URL('./guardian/policy.md', import.meta.url), 'utf8'),
@@ -131,65 +128,61 @@ export async function createOpenAIApproval(
     // ponytail: six bounded investigation turns; missing evidence blocks rather than spawning a second coding harness.
     for (let turn = 0; turn < 6; turn++) {
       signal.throwIfAborted();
-      const response = await codexRequest(authFile, signal, (auth) =>
-        fetchImpl(`${endpoint}/responses`, {
-          method: 'POST',
-          redirect: 'error',
-          signal,
-          headers: {
-            ...auth,
-            'content-type': 'application/json',
-            accept: 'text/event-stream',
-            originator: 'cc_multi_native',
-            session_id: session,
-          },
-          body: JSON.stringify({
-            model: 'codex-auto-review',
-            instructions: instructions + classifierRestrictions(action.policy),
-            input,
-            tools: [
-              {
-                type: 'function',
-                name: 'inspect_path',
-                description:
-                  'Read up to 32 KiB of a workspace file, or list up to 256 directory entries. Read-only evidence; no commands or network.',
-                parameters: {
-                  type: 'object',
-                  properties: { path: { type: 'string' } },
-                  required: ['path'],
-                  additionalProperties: false,
-                },
-                strict: true,
+      const response = await codexFetch({ authFile, proxy, fetchImpl }, '/responses', {
+        method: 'POST',
+        signal,
+        headers: {
+          'content-type': 'application/json',
+          accept: 'text/event-stream',
+          originator: 'cc_multi_native',
+          session_id: session,
+        },
+        body: JSON.stringify({
+          model: 'codex-auto-review',
+          instructions: instructions + classifierRestrictions(action.policy),
+          input,
+          tools: [
+            {
+              type: 'function',
+              name: 'inspect_path',
+              description:
+                'Read up to 32 KiB of a workspace file, or list up to 256 directory entries. Read-only evidence; no commands or network.',
+              parameters: {
+                type: 'object',
+                properties: { path: { type: 'string' } },
+                required: ['path'],
+                additionalProperties: false,
               },
-            ],
-            text: {
-              format: {
-                type: 'json_schema',
-                name: 'approval',
-                strict: true,
-                schema: {
-                  type: 'object',
-                  properties: {
-                    outcome: { type: 'string', enum: ['allow', 'deny'] },
-                    risk_level: { type: 'string', enum: ['low', 'medium', 'high', 'critical'] },
-                    user_authorization: {
-                      type: 'string',
-                      enum: ['unknown', 'low', 'medium', 'high'],
-                    },
-                    rationale: { type: 'string' },
+              strict: true,
+            },
+          ],
+          text: {
+            format: {
+              type: 'json_schema',
+              name: 'approval',
+              strict: true,
+              schema: {
+                type: 'object',
+                properties: {
+                  outcome: { type: 'string', enum: ['allow', 'deny'] },
+                  risk_level: { type: 'string', enum: ['low', 'medium', 'high', 'critical'] },
+                  user_authorization: {
+                    type: 'string',
+                    enum: ['unknown', 'low', 'medium', 'high'],
                   },
-                  required: ['outcome', 'risk_level', 'user_authorization', 'rationale'],
-                  additionalProperties: false,
+                  rationale: { type: 'string' },
                 },
+                required: ['outcome', 'risk_level', 'user_authorization', 'rationale'],
+                additionalProperties: false,
               },
             },
-            parallel_tool_calls: false,
-            reasoning: { effort: 'low' },
-            store: false,
-            stream: true,
-          }),
+          },
+          parallel_tool_calls: false,
+          reasoning: { effort: 'low' },
+          store: false,
+          stream: true,
         }),
-      );
+      });
       if (!response.ok) {
         await response.body?.cancel();
         throw new Error(`OpenAI automatic reviewer returned HTTP ${response.status}`);

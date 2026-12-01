@@ -47,6 +47,19 @@ userConfig.claudeai_connectors_dirs = {
   default: '',
 };
 
+userConfig.codex_proxy_url = {
+  type: 'string',
+  title: 'CLIProxyAPI base URL for Codex traffic, e.g. http://127.0.0.1:8317/v1 (blank: direct)',
+  description: '',
+  default: '',
+};
+userConfig.codex_proxy_key = {
+  type: 'string',
+  title: 'CLIProxyAPI API key',
+  description: '',
+  default: '',
+};
+
 manifest.userConfig = userConfig;
 writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
 console.log(`switchboard userConfig: ${Object.keys(userConfig).length} options`);

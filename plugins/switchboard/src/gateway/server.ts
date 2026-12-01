@@ -4,11 +4,12 @@ import http from 'node:http';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { CodexAuthError, codexRequest } from '../providers/codex/auth.ts';
+import { CodexAuthError } from '../providers/codex/auth.ts';
 import { openaiInstructions } from '../providers/codex/instructions.ts';
 import { FAST_MODELS, modelProvider, openaiSlug } from '../providers/codex/models.ts';
 import type { ResponsesRequest } from '../providers/codex/responses.ts';
 import { forAnthropic, fromResponses, toResponses } from '../providers/codex/responses.ts';
+import { type CodexProxy, codexFetch } from '../providers/codex/upstream.ts';
 import { readCodexUsage } from '../providers/codex/usage.ts';
 import { validateZenKey } from '../providers/opencode/auth.ts';
 import { fromChat } from '../providers/opencode/chat.ts';
@@ -29,7 +30,6 @@ import { estimateInputTokens } from './tokens.ts';
 import { forwardObservedTools, ToolObserver } from './tool-observer.ts';
 import { originalToolNames } from './tools.ts';
 
-const OPENAI_URL = 'https://chatgpt.com/backend-api/codex/responses';
 const ANTHROPIC_URL = 'https://api.anthropic.com';
 const MAX_BODY = 8 * 1024 * 1024;
 const STRIPPED_REQUEST_HEADERS = [
@@ -76,6 +76,8 @@ export interface GatewayOptions {
   token: string;
   enabledProviders?: readonly string[];
   authFile: string;
+  /** Launch-probed CLIProxyAPI for Codex traffic; absent means direct. */
+  codexProxy?: CodexProxy;
   fetchImpl?: GatewayFetch;
   onEvent?: (event: GatewayEvent) => void;
   timeoutMs?: number;
@@ -148,6 +150,7 @@ export function createNativeGateway({
   token,
   enabledProviders,
   authFile,
+  codexProxy,
   fetchImpl = fetch as GatewayFetch,
   onEvent: observer = () => {},
   timeoutMs,
@@ -332,15 +335,12 @@ export function createNativeGateway({
         agentId ?? header(req.headers['x-claude-code-session-id']) ?? fallbackSession,
       ),
     };
-    const upstream = await codexRequest(authFile, signal, (auth) =>
-      fetchImpl(OPENAI_URL, {
-        method: 'POST',
-        headers: { ...headers, ...auth },
-        body: JSON.stringify(request),
-        signal,
-        redirect: 'error',
-      }),
-    );
+    const upstream = await codexFetch({ authFile, proxy: codexProxy, fetchImpl }, '/responses', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(request),
+      signal,
+    });
     if (!upstream.ok) {
       // Do not print upstream bodies or credentials in gateway diagnostics.
       onEvent({ route: 'openai', status: upstream.status });

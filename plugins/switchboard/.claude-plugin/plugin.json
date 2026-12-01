@@ -63,6 +63,18 @@
       "title": "Dirs where claude.ai connectors load (comma-separated, ~ allowed); off everywhere else",
       "description": "",
       "default": ""
+    },
+    "codex_proxy_url": {
+      "type": "string",
+      "title": "CLIProxyAPI base URL for Codex traffic, e.g. http://127.0.0.1:8317/v1 (blank: direct)",
+      "description": "",
+      "default": ""
+    },
+    "codex_proxy_key": {
+      "type": "string",
+      "title": "CLIProxyAPI API key",
+      "description": "",
+      "default": ""
     }
   }
 }

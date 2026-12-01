@@ -20,6 +20,7 @@ import {
   type PluginOptions,
 } from './providers/codex/models.ts';
 import type { Effort } from './providers/codex/responses.ts';
+import { type CodexProxy, reachableProxy } from './providers/codex/upstream.ts';
 import { readZenKey } from './providers/opencode/auth.ts';
 import { DEEPSEEK } from './providers/opencode/models.ts';
 import {
@@ -122,7 +123,7 @@ async function main() {
     'auth.json',
   );
   const options = await pluginOptions();
-  const { codexSignedIn, openaiReview } = await discoverOpenAI(authFile, options.auto_review === true);
+  const { codexSignedIn, openaiReview, codexProxy } = await discoverOpenAI(authFile, options);
   const token = randomBytes(32).toString('hex');
   const zenKey = await discoverZen(options);
   const settings = pickerSettings(codexSignedIn);
@@ -161,7 +162,7 @@ async function main() {
     async (_cwd) => ({}),
   );
   await permissionModes.precompute(process.cwd());
-  const { approvalBridge, approvalProviders } = await discoverApprovals(authFile, openaiReview);
+  const { approvalBridge, approvalProviders } = await discoverApprovals(authFile, openaiReview, codexProxy);
   const receipts = new ReceiptLedger({
     file: process.env.SWITCHBOARD_RECEIPTS_FILE
       ? path.resolve(process.env.SWITCHBOARD_RECEIPTS_FILE)
@@ -175,6 +176,7 @@ async function main() {
     token,
     enabledProviders,
     authFile,
+    codexProxy,
     modBridge,
     zen: zenKey ? { apiKey: zenKey } : undefined,
     fast: fastMode(options),
@@ -460,21 +462,20 @@ async function anthropicSignedIn(): Promise<boolean> {
   return parseAuthProbeOutput(stdout);
 }
 
-async function discoverOpenAI(authFile: string, autoReview: boolean) {
+async function discoverOpenAI(authFile: string, options: PluginOptions) {
   if (!providerEnabled('openai')) {
     return { codexSignedIn: false, openaiReview: false };
   }
-  let codexSignedIn = false;
-  try {
-    await readCodexAuth(authFile);
-    codexSignedIn = true;
-  } catch {
+  const codexProxy = await discoverCodexProxy(options);
+  const codexLogin = await readCodexAuth(authFile).then(() => true, () => false);
+  const codexSignedIn = codexLogin || codexProxy !== undefined;
+  if (!codexSignedIn) {
     console.error('OpenAI choices unavailable: sign in with codex login to enable them.');
   }
   let openaiReview = false;
-  if (codexSignedIn && autoReview) {
+  if (codexSignedIn && options.auto_review === true) {
     try {
-      openaiReview = await discoverOpenAIReviewer(authFile);
+      openaiReview = await discoverOpenAIReviewer(authFile, undefined, codexProxy);
     } catch {
       /* Missing capability disables auto mode; inference remains available. */
     }
@@ -482,7 +483,20 @@ async function discoverOpenAI(authFile: string, autoReview: boolean) {
       console.error('OpenAI automatic reviewer unavailable; auto mode is disabled.');
     }
   }
-  return { codexSignedIn, openaiReview };
+  return { codexSignedIn, openaiReview, codexProxy };
+}
+
+async function discoverCodexProxy(options: PluginOptions): Promise<CodexProxy | undefined> {
+  const url = String(options.codex_proxy_url ?? '').trim().replace(/\/+$/, '');
+  const key = String(options.codex_proxy_key ?? '').trim();
+  if (!url) {
+    return undefined;
+  }
+  const proxy = await reachableProxy({ url, key });
+  if (!proxy) {
+    console.error(`Codex proxy ${url} did not answer /models with codex_proxy_key; using direct Codex this session.`);
+  }
+  return proxy;
 }
 
 /** deepseek is optional: a broken OpenCode config must not stop the launch. */
@@ -752,14 +766,14 @@ function approvalProvider(model: string | undefined): 'openai' | undefined {
   return undefined;
 }
 
-async function discoverApprovals(authFile: string, openaiReview: boolean) {
+async function discoverApprovals(authFile: string, openaiReview: boolean, codexProxy?: CodexProxy) {
   const approvalProviders: ('openai')[] = [];
   if (openaiReview) {
     approvalProviders.push('openai');
   }
   return {
     approvalProviders,
-    approvalBridge: openaiReview ? await createOpenAIApproval(authFile, process.cwd()) : undefined,
+    approvalBridge: openaiReview ? await createOpenAIApproval(authFile, process.cwd(), undefined, codexProxy) : undefined,
   };
 }
 
