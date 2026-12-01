@@ -2,7 +2,7 @@
   "name": "bureau",
   "displayName": "bureau",
   "icon": "./assets/bureau-icon.png",
-  "version": "0.9.25",
+  "version": "0.9.26",
   "description": "Hybrid of superpowers + pstack workflows, for claude-code.",
   "author": {
     "name": "Anand Kumar Parhi"
@@ -28,7 +28,7 @@
     "default_model": {
       "type": "string",
       "title": "Default model",
-      "description": "Model for the default tier, used by: feature, refactoring; bug-fix; perf-issue; judgment and prose; how explainer; why investigators; why synthesizer; swarm workers. With fast mode on: feature, refactoring; bug-fix; perf-issue; judgment and prose; swarm workers. astra and sol need the switchboard plugin.",
+      "description": "Model for the default tier, used by: feature, refactoring; bug-fix; perf-issue; judgment and prose; why investigators; why synthesizer; swarm workers. With fast mode on: feature, refactoring; bug-fix; perf-issue; judgment and prose; swarm workers. astra and sol need the switchboard plugin.",
       "options": [
         "models.json: opus",
         "fable",
@@ -76,7 +76,7 @@
     "worker_model": {
       "type": "string",
       "title": "Worker model",
-      "description": "Model for the worker tier, used by: hillclimb; trivial edits; how explorer; retro investigator; no-comments reviewer. With fast mode on: hillclimb; trivial edits; how explorer; how explainer; why investigators; why synthesizer; retro investigator; no-comments reviewer. astra and sol need the switchboard plugin.",
+      "description": "Model for the worker tier, used by: hillclimb; trivial edits; retro investigator; no-comments reviewer. With fast mode on: hillclimb; trivial edits; why investigators; why synthesizer; retro investigator; no-comments reviewer. astra and sol need the switchboard plugin.",
       "options": [
         "models.json: sonnet",
         "fable",
@@ -296,38 +296,6 @@
         "sol"
       ],
       "default": "models.json: worker (sonnet) @low"
-    },
-    "role_how_explorer": {
-      "type": "string",
-      "title": "Role: how explorer",
-      "description": "Model for this how role. The models.json value follows the worker tier, including its /config value. A /config model keeps the models.json effort. astra and sol need the switchboard plugin.",
-      "options": [
-        "models.json: worker (sonnet) @low",
-        "fable",
-        "opus",
-        "sonnet",
-        "haiku",
-        "inherit-parent",
-        "astra",
-        "sol"
-      ],
-      "default": "models.json: worker (sonnet) @low"
-    },
-    "role_how_explainer": {
-      "type": "string",
-      "title": "Role: how explainer",
-      "description": "Model for this how role. The models.json value follows the default tier, including its /config value. A /config model keeps the models.json effort. astra and sol need the switchboard plugin.",
-      "options": [
-        "models.json: default (opus) @medium",
-        "fable",
-        "opus",
-        "sonnet",
-        "haiku",
-        "inherit-parent",
-        "astra",
-        "sol"
-      ],
-      "default": "models.json: default (opus) @medium"
     },
     "role_why_investigators": {
       "type": "string",

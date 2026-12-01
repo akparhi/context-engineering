@@ -72,18 +72,6 @@
       "skill": "hotline"
     },
     {
-      "role": "how explorer",
-      "models": "worker @low",
-      "fast": "worker @low",
-      "skill": "how"
-    },
-    {
-      "role": "how explainer",
-      "models": "default @medium",
-      "fast": "worker @medium",
-      "skill": "how"
-    },
-    {
       "role": "why investigators",
       "models": "default @low",
       "fast": "worker @medium",
