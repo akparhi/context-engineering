@@ -227,7 +227,7 @@ export async function pluginPermissions(
       continue;
     }
     // Built-in plugins ship inside the Claude binary: no install path, no agent files.
-    if (plugin.installPath === null && String(plugin.id).endsWith('@builtin')) {
+    if (plugin.installPath == null && String(plugin.id).endsWith('@builtin')) {
       continue;
     }
     if (typeof plugin.id !== 'string' || typeof plugin.installPath !== 'string') {

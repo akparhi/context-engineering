@@ -113,6 +113,7 @@ test('discovers scoped plugin workers, manifest replacement paths and inherited 
     { id: 'fixture@inline', enabled: true, installPath: root, projectPath: root },
     { id: 'disabled@test', enabled: false, installPath: '/does-not-exist' },
     { id: 'cc-plugin-privacy@builtin', enabled: true, installPath: null, projectPath: null },
+    { id: 'cc-plugin-verbs@builtin', enabled: true },
     {
       id: 'elsewhere@test',
       enabled: true,
