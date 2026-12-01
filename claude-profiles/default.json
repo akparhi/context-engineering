@@ -258,6 +258,9 @@
   "modelSettings": {
     "claude-opus-5-5": {
       "effortLevel": "high"
+    },
+    "claude-fable-5-2": {
+      "effortLevel": "medium"
     }
   },
   "promptSuggestionEnabled": false,
@@ -273,7 +276,9 @@
         "terra": true,
         "luna": false,
         "deepseek": false,
-        "claudeai_connectors_dirs": "~/Projects/Alaan/none"
+        "claudeai_connectors_dirs": "~/Projects/Alaan/none",
+        "codex_proxy_url": "http://127.0.0.1:8317/v1",
+        "codex_proxy_key": "123456"
       }
     },
     "bureau@akparhi": {
