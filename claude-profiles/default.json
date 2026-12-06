@@ -1,5 +1,5 @@
 {
-  "cleanupPeriodDays": 30,
+  "cleanupPeriodDays": 14,
   "syncClaudeAiSkills": false,
   "syncClaudeAiPlugins": false,
   "env": {
@@ -269,8 +269,8 @@
   "pluginConfigs": {
     "switchboard@akparhi": {
       "options": {
-        "fast": true,
-        "gpt_effort": "high",
+        "fast": false,
+        "gpt_effort": "medium",
         "astra": true,
         "sol": true,
         "terra": true,
