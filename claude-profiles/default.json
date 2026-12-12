@@ -146,8 +146,8 @@
     "context7@claude-plugins-official": false,
     "skill-creator@claude-plugins-official": false,
     "aberrant@akparhi": true,
-    "bureau@akparhi": true,
-    "switchboard@akparhi": true
+    "switchboard@akparhi": true,
+    "bureau@akparhi": true
   },
   "extraKnownMarketplaces": {
     "akparhi": {
