@@ -31,6 +31,7 @@ Remaining triggers:
 - Nontrivial multi-step → write the throughput checkpoint (Feature step 3).
 - A finished plan a person must approve before work starts → present it through the [sign-off](../sign-off/SKILL.md) skill. Run `sign-off ingest` on a message that contains `sign-off:v1:`. When you resume a task whose plan is out for sign-off, run `sign-off status` before other work.
 - Any prose surface, your reply to the user included → the **unslop** skill. Write the reply per **Writing the reply**. Agent-facing prose also follows the **skill-authoring** skill.
+- A message that a person reads outside the session (chat post, thread reply, announcement, status update, issue or review comment) → the **message** skill.
 - Docs, RFCs, readmes, PR descriptions, commit messages → the **technical-writing** skill (`/technical-writing`) for structure and sentence discipline, on top of **unslop**.
 - Before commit → the **deslop** skill (`/deslop`).
 - Before review → the **no-comments** skill (`/no-comments`).

@@ -16,6 +16,17 @@
         ]
       }
     ],
+    "PreToolUse": [
+      {
+        "matcher": "mcp__.*(send_message|post_message|save_comment|create[-_]comment|add[-_]comment|comment_on_issue|pull_request_respond).*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v bun >/dev/null 2>&1 || exit 0; bun \"${CLAUDE_PLUGIN_ROOT}/hooks/message-lint.ts\""
+          }
+        ]
+      }
+    ],
     "SubagentStart": [
       {
         "hooks": [
