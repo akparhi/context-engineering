@@ -97,7 +97,7 @@ Close calls:
 - `/architect` implements right after it settles the design. Add "with checkpoint" to review the design before it writes code.
 - `/review` runs fixed correctness and code-quality lenses over a change or a plan. `/interrogate` has different models attack the diff. `/blast-radius` looks for breakage outside the diff and proves the one fact that makes the change safe.
 - `/recall` rebuilds context across recent chats. `/ketchup` covers only this chat since the user's last message. Resuming one specific chat or branch is the Session pickup playbook.
-- `/correct` starts from mistakes the operator already corrected and fixes them now. `/garden` starts from the code, counts the competing ways to do each thing, and writes a plan without changing code.
+- `/correct` starts from recurring agent mistakes and encodes fixes. `/garden` starts from the code, counts the competing ways to do each thing, and writes a plan without changing code.
 - `/reflect` turns one finished session into skill edits. `/retro` answers a question across many past sessions with measured evidence.
 - `/figure-it-out` designs one rigorous run. The Orchestrate playbook runs a program that spans days and many PRs. The Autonomous run playbook drives one task to a finish condition.
 
