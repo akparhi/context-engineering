@@ -3,7 +3,7 @@ import { EFFORTS, type Effort } from './responses.ts';
 /** Public model ID (the bare alias clients send) -> OpenAI slug. Bumping a model is a one-line edit here. */
 export const MODELS = {
   'sol': 'gpt-6.2-sol',
-  'astra': 'gpt-6.2-astra',
+  'astra': 'gpt-6.3-astra',
   'terra': 'gpt-6.1-terra',
   'luna': 'gpt-6-luna',
 };
@@ -35,9 +35,9 @@ export const LABELS: Readonly<Record<string, string>> = {
 
 /** Picker descriptions, verbatim from Codex's own model picker. */
 export const DESCRIPTIONS: Readonly<Record<string, string>> = {
-  sol: 'Latest workhorse model for coding and everyday work.',
-  astra: 'Frontier intelligence for the most demanding work.',
-  terra: 'GPT-6.1 Terra Codex model.',
+  sol: 'Fast, go-to model for coding and everyday work.',
+  astra: 'Our most capable and intuitive model.',
+  terra: 'Efficient model that excels at visual understanding and computer use.',
   luna: 'Fast and affordable model for easier tasks.',
 };
 
