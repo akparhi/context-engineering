@@ -28,7 +28,7 @@
     "default_model": {
       "type": "string",
       "title": "Default model",
-      "description": "Model for the default tier, used by: feature, refactoring; bug-fix; perf-issue; judgment and prose; why investigators; why synthesizer; swarm workers. With fast mode on: feature, refactoring; bug-fix; perf-issue; judgment and prose; swarm workers. astra and sol need the switchboard plugin.",
+      "description": "",
       "options": [
         "models.json: opus",
         "fable",
@@ -44,7 +44,7 @@
     "strongest_model": {
       "type": "string",
       "title": "Strongest model",
-      "description": "Model for the strongest tier, used by: strongest judgment; reviewer. With fast mode on: strongest judgment; reviewer. astra and sol need the switchboard plugin.",
+      "description": "",
       "options": [
         "models.json: opus",
         "fable",
@@ -60,7 +60,7 @@
     "fast_model": {
       "type": "string",
       "title": "Fast model",
-      "description": "Model for the fast tier, used by: no role yet. With fast mode on: no role yet. astra and sol need the switchboard plugin.",
+      "description": "",
       "options": [
         "models.json: haiku",
         "fable",
@@ -76,7 +76,7 @@
     "worker_model": {
       "type": "string",
       "title": "Worker model",
-      "description": "Model for the worker tier, used by: hillclimb; trivial edits; retro investigator; no-comments reviewer. With fast mode on: hillclimb; trivial edits; why investigators; why synthesizer; retro investigator; no-comments reviewer. astra and sol need the switchboard plugin.",
+      "description": "",
       "options": [
         "models.json: sonnet",
         "fable",
@@ -92,7 +92,7 @@
     "smartest_model": {
       "type": "string",
       "title": "Smartest model",
-      "description": "Model for the smartest tier, used by: skill authoring. With fast mode on: skill authoring. astra and sol need the switchboard plugin.",
+      "description": "",
       "options": [
         "models.json: fable",
         "fable",
@@ -108,7 +108,7 @@
     "panel_model_1": {
       "type": "string",
       "title": "Panel model 1",
-      "description": "One subagent of the panel tier, used by: arena runners; arena cross-judge pool; architect runners; interrogate reviewers. With fast mode on: arena runners; arena cross-judge pool; architect runners; interrogate reviewers. none drops the slot. astra and sol need the switchboard plugin.",
+      "description": "",
       "options": [
         "models.json: opus",
         "fable",
@@ -125,7 +125,7 @@
     "panel_model_2": {
       "type": "string",
       "title": "Panel model 2",
-      "description": "One subagent of the panel tier, used by: arena runners; arena cross-judge pool; architect runners; interrogate reviewers. With fast mode on: arena runners; arena cross-judge pool; architect runners; interrogate reviewers. none drops the slot. astra and sol need the switchboard plugin.",
+      "description": "",
       "options": [
         "models.json: sonnet",
         "fable",
@@ -142,7 +142,7 @@
     "panel_model_3": {
       "type": "string",
       "title": "Panel model 3",
-      "description": "One subagent of the panel tier, used by: arena runners; arena cross-judge pool; architect runners; interrogate reviewers. With fast mode on: arena runners; arena cross-judge pool; architect runners; interrogate reviewers. none drops the slot. astra and sol need the switchboard plugin.",
+      "description": "",
       "options": [
         "models.json: none",
         "fable",

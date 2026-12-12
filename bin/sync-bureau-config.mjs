@@ -32,10 +32,6 @@ const parseRole = (value) => {
   return { tier, effortSuffix: effort ? ` @${effort}` : '' };
 };
 
-const usersOf = (tier, field) =>
-  models.roles.filter((r) => parseRole(r[field]).tier === tier).map((r) => r.role).join('; ') || 'no role yet';
-const tierUsers = (tier) => `${usersOf(tier, 'models')}. With fast mode on: ${usersOf(tier, 'fast')}`;
-
 const userConfig = {};
 userConfig.fast_mode = {
   type: 'boolean',
@@ -46,14 +42,14 @@ userConfig.fast_mode = {
 for (const tier of ['default', 'strongest', 'fast', 'worker', 'smartest']) {
   userConfig[`${tier}_model`] = picker(
     `${tier[0].toUpperCase()}${tier.slice(1)} model`,
-    `Model for the ${tier} tier, used by: ${tierUsers(tier)}. ${SWITCHBOARD_NOTE}`,
+    '',
     models.tiers[tier],
   );
 }
 for (let slot = 1; slot <= panelSlots; slot++) {
   userConfig[`panel_model_${slot}`] = picker(
     `Panel model ${slot}`,
-    `One subagent of the panel tier, used by: ${tierUsers('panel')}. none drops the slot. ${SWITCHBOARD_NOTE}`,
+    '',
     panel[slot - 1] ?? 'none',
     [...modelChoices, 'none'],
   );
