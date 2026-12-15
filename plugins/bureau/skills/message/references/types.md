@@ -1,27 +1,27 @@
 # Message types
 
-Each short type has a skeleton and an upper guide for length. The guide never justifies dropping a fact. The name in code font is the value that the lint takes as `--type`. Each example has a **Known facts** line, and its after text uses only those facts.
+Each short type has a skeleton, a word guide and a word cap. Over the guide, try one shorter draft: cut repeated context, narration and closed checks first. Over the cap, the lint fails. Then follow the cut order in rule 3 of `SKILL.md`, and send what is left as it is when the reader needs all of it. A message that answers or asks someone in a thread is a `reply`, or a `review` on a pull request and a `comment` on a ticket. A release note, an incident summary, a test report, a runbook, a roadmap, a plan, a weekly update or meeting notes is a long document wherever you post it, and it lints with no type. Pick the type by what the message does for its reader, never by which cap is looser. The name in code font is the value that the lint takes as `--type`. Each example has a **Known facts** line, and its after text uses only those facts.
 
 ## Keeping what the source has
 
 Check each of these against the source before you send.
 
-- **Tense and certainty.** "Will be deployed" stays future, and "likely" or "proposed" stays. A proposal is not current practice, and an intent is not a finished action.
-- **Scope.** "One corporate" stays one corporate, and an unassessed scope stays unassessed.
-- **Owners.** "Tested" does not become "I tested", and each follow-up keeps its owner.
+- **Tense and certainty.** "Will be deployed" stays future, and "likely" or "proposed" stays. A proposal is not current practice, a target date is not a commitment, and an intent is not a finished action.
+- **Scope.** "One customer" stays one customer, "the key sources" does not become "most", and an unassessed scope stays unassessed. An opt-in pilot stays opt-in.
+- **Owners.** "Tested" does not become "I tested", each follow-up keeps its owner, and an action with no owner gets none.
 - **Strength of the ask.** "Rework this report" does not become advice for the next report. Urgency never becomes a deadline.
 - **People and credits.** An @mention stays an @mention of the same people, and `@channel` or `@here` stays. Keep the cc line, the praise that the author wrote, and thanks that name a person or the work.
-- **References.** A link, a ticket, a doc or a named source stays. Never write a placeholder such as `<link>`.
-- **Structure.** Steps and priorities stay numbered, and items per person stay one line each. Add no count and no grouping of your own.
+- **References.** A link, a ticket, a doc or a named source stays. Never add a placeholder such as `<link>`, and keep one that the source already has.
+- **Structure.** Steps and priorities stay numbered, and items per person stay one line each. A sub-level that the source has stays, one deep at most, such as a link or a sub-step under its item. Add no count and no grouping of your own.
 
 ## Short types
 
-- **Reply (`reply`).** Give the answer, then what the reader needs to act on it. "Already fixed" is complete when the thread gives the subject. Up to about 60 words.
-- **Request (`request`).** Ask directly, and name a person only when it's unclear who should answer. Then give the goal, what was tried and what was ruled out. Up to about 125 words and 3 questions.
-- **Status (`status`).** State the current state and its impact, what changed since the last update and what happens next. Mention a next update only when someone committed to one. Up to about 100 words.
-- **Announcement (`announcement`).** Say what changes, who is affected and what they do, with the date when the source has one. Up to about 100 words.
-- **Review comment (`review`).** Say what to change and why. Write about the code and leave the author out. Use a label such as "nit" only when the team does. Up to about 60 words.
-- **Issue comment (`comment`).** State the finding or the decision, then the evidence or a link to it, then what's still open. Up to about 100 words.
+- **Reply (`reply`).** Give the answer, then what the reader needs to act on it. "Already fixed" is complete when the thread gives the subject. Guide 35 words, cap 120, and at most 4 prose paragraphs.
+- **Request (`request`).** Ask directly, and name a person only when it's unclear who should answer. Then give the goal, what was tried and what was ruled out. Guide 35 words, cap 250, and at most 3 questions.
+- **Status (`status`).** State the current state and its impact, what changed since the last update and what happens next. Mention a next update only when someone committed to one. Guide 40 words, cap 200.
+- **Announcement (`announcement`).** Say what changes, who is affected and what they do, with the date when the source has one. Guide 80 words, cap 200.
+- **Review comment (`review`).** Say what to change and why. Write about the code and leave the author out. Use a label such as "nit" only when the team does. Guide 60 words, cap 120, and at most 4 prose paragraphs.
+- **Issue comment (`comment`).** State the finding or the decision, then the evidence or a link to it, then what's still open. Guide 60 words, cap 200.
 
 ### Reply
 
@@ -36,7 +36,7 @@ Great question! So I checked and it looks like the staging database is actually 
 After:
 
 ```text
-Not yet. Nina's load test is using it until 4pm, so reset it after that.
+Not yet. Nina's load test is using it until 4pm. You can reset it after that.
 ```
 
 ### Request
@@ -53,11 +53,9 @@ Any Postgres experts around? Quick question about indexes.
 After:
 
 ```text
-Leo, do you know why the query planner ignores `orders_created_at_idx`?
+Leo, why does the planner ignore `orders_created_at_idx`?
 
-The report query filters on created_at and takes 9 seconds. EXPLAIN shows a sequential scan.
-
-I ran `ANALYZE orders` and the plan didn't change. The query has to run in under 1 second before Tuesday's release.
+The report query filters on created_at, takes 9 seconds and must run in under 1 before Tuesday's release. EXPLAIN still shows a sequential scan after I ran `ANALYZE orders`.
 ```
 
 ### Status
@@ -193,13 +191,13 @@ Merge backend first.
 
 ## Long documents
 
-A release note, an incident summary, a test report, a runbook, a roadmap and a bug report have no word guide, so run the lint without `--type`. Keep every change, step, number, owner, date and open item. Cut the opener, the repeated summaries and the "why this matters" prose. State the point first. When the source already has groups, as in a weekly update, a timeline or meeting notes, put its group name in bold on its own line above each list: a few words, no colon. Never write a sentence that acts as a heading, and never add a group that the source lacks.
+A release note, an incident summary, a test report, a runbook, a roadmap, a plan, a weekly update, meeting notes and a bug report have no word guide. Run the lint without `--type` wherever you post one, in a thread too. Over the cap of 250 words, follow the same cut order, and send the document as it is when the reader needs every line. Keep each change, step, number, owner, date and open item that the reader acts on, once. Cut the opener, the repeated summaries and the "why this matters" prose. State the point first. When the point is also a list item, the opening names it in a few words and only the list carries the detail. A digest with no single point, such as a weekly update, opens with what it is and its period, and never with one item from its lists. When the source already has groups, as in a weekly update, a timeline or meeting notes, put its group name in bold on its own line above each list, or above a paragraph in a post of more than 150 words: a few words, no colon. Never write a sentence that acts as a heading, and never add a group that the source lacks.
 
 - **Release note.** What ships and when, the changes, the reader's action, the known issues with their owners, the credits.
 - **Incident summary.** The impact with its times and numbers, a numbered timeline, the cause with the source's certainty, the fix, the follow-ups one line per owner.
 - **Test report.** The verdict and the counts, the failed checks, the untested checks apart from them, the build, who retests.
 - **Runbook.** When to use it, what you need, numbered steps with one action each and each command in a code block, how to check, how to undo.
-- **Roadmap.** The period and the main change, numbered priorities with the owner and date that the source gives, what moved out.
+- **Roadmap.** The period and the main change in a few words, numbered priorities with the owner and date that the source gives, what moved out.
 - **Bug report.** What is broken and for whom, numbered steps to reproduce, the expected result and then the actual result, what's ruled out.
 
 **Known facts.** The source is the payments weekly update for 3 to 7 March, with the groups Shipped, Blocked on QA and Next week. Asha shipped refund retries and Tom shipped the settlement report. Card-limit changes are waiting for a test device, which QA expects on Wednesday. Next week the team starts the dry run of the ledger migration, and Tom is out on Monday and Tuesday.
@@ -217,7 +215,7 @@ Here are the things we shipped this week:
 After:
 
 ```text
-Payments update for 3 to 7 March: card-limit changes are still blocked on QA.
+Payments update for 3 to 7 March.
 
 **Shipped**
 - Refund retries (Asha)

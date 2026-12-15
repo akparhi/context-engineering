@@ -29,6 +29,7 @@ Choose the simplest familiar phrase that keeps the meaning, and keep the origina
 | fire drill | urgent task |
 | bottom line | main point |
 | going forward | from now on |
+| at once (meaning now) | right away, now |
 | smoking gun | proof, cause |
 
 ## Phrasal verbs
