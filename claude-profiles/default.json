@@ -145,7 +145,7 @@
     "cc-plugin-privacy@builtin": false,
     "context7@claude-plugins-official": false,
     "skill-creator@claude-plugins-official": false,
-    "aberrant@akparhi": true,
+    "aberrant@akparhi": false,
     "switchboard@akparhi": true,
     "bureau@akparhi": true
   },
@@ -273,7 +273,7 @@
         "gpt_effort": "medium",
         "astra": true,
         "sol": true,
-        "terra": true,
+        "terra": false,
         "luna": false,
         "deepseek": false,
         "claudeai_connectors_dirs": "~/Projects/Alaan/none",
