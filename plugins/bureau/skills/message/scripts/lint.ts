@@ -19,6 +19,7 @@ export const MAX_SENTENCES = 3
 export const MAX_BULLETS = 10
 export const MAX_CODE_SPANS = 2
 export const MAX_LABEL_WORDS = 4
+export const MAX_GROUP_NAME_WORDS = 6
 
 export type Rule =
   | 'heading' | 'bold-label' | 'label-line' | 'count-lead' | 'list-length' | 'list-nesting'
@@ -147,7 +148,7 @@ export function lint(text: string, type?: MessageType): Finding[] {
     const boldHeading = bold?.[1] && bold[2] && !bold[2].includes(bold[1]) && !/[.!?]$/.test(bold[2])
     const aboveBullet = BULLET.test(lines[index + 1] ?? '')
     // A long post may name its groups: a few bold words, no colon, directly above the group's list.
-    if (boldHeading && aboveBullet && !visible.includes(':') && countWords(visible) <= MAX_LABEL_WORDS) {
+    if (boldHeading && aboveBullet && !visible.includes(':') && countWords(visible) <= MAX_GROUP_NAME_WORDS) {
       closeUnit()
       closeList()
       return
@@ -155,7 +156,7 @@ export function lint(text: string, type?: MessageType): Finding[] {
     if (HEADING.test(visible) || boldHeading) {
       closeUnit()
       closeList()
-      return error(line, 'heading', 'Heading. A message has no headings. A long post may put a short bold group name, with no colon, directly above each list.')
+      return error(line, 'heading', `Heading. A message has no headings. Delete a heading that stands above prose. In a long post whose source has groups, keep each list as bullets under the source's group name in bold, at most ${MAX_GROUP_NAME_WORDS} words with no colon, on the line directly above the list.`)
     }
     if (BOLD_LABEL.test(visible)) error(line, 'bold-label', 'Bold label with a colon. Write the label into the sentence.')
 
@@ -164,9 +165,9 @@ export function lint(text: string, type?: MessageType): Finding[] {
       closeUnit()
       const indent = bullet[1]?.length ?? 0
       list ??= { start: line, indent, bullets: 0, nested: false, gap: false, underStep: false, subIndent: null }
-      list.bullets += 1
       list.gap = false
       if (indent <= list.indent + 1) {
+        list.bullets += 1
         list.underStep = NUMBERED.test(visible)
         list.subIndent = null
       } else {
@@ -184,9 +185,9 @@ export function lint(text: string, type?: MessageType): Finding[] {
 
     const endsInColon = /:\s*$/.test(visible)
     if ((endsInColon || aboveBullet) && countsItsList(visible)) {
-      error(line, 'count-lead', 'This line only counts the items below. Delete it, or name the items and what they share. A number that is a fact from the source stays: send the identical text again and it goes through.')
+      error(line, 'count-lead', 'This line only counts the items below. The list stays a list, and only this line changes. Delete it, or name the items and what they share. A number that is a fact from the source stays: send the identical text again and it goes through.')
     } else if (opensParagraph && countWords(visible) <= MAX_LABEL_WORDS && (endsInColon || (aboveBullet && !/[.!?,;]\s*$/.test(visible)))) {
-      error(line, 'label-line', 'Label line. Delete it, or move its content into the sentence before the list. Do not turn it into a sentence that announces the list.')
+      error(line, 'label-line', `Label line. The list below stays a list, and only this line changes. Delete it, or write a full lead-in sentence that says something the items do not, as in "Please check these with the vendor:". In a long post whose source has groups, write the source's group name in bold instead, at most ${MAX_GROUP_NAME_WORDS} words with no colon, directly above the list.`)
     }
     const continuesBullet = list !== null && !list.gap && /^\s{2,}/.test(raw)
     if (list && !continuesBullet) {

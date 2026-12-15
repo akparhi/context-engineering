@@ -12,7 +12,7 @@ Write a message that a person reads outside this session: a chat post, a thread 
 1. Read the thread or the source text. Name the reader and the question that the reader still has.
 2. Answer that question first. Then keep what the reader needs to understand or act, and delete what the thread already says.
 3. Compare each fact with the source for who, what, when, how sure and how wide. Check that every @mention, link and reference survived. Then read the message as the reader does tomorrow, with only the message and the thread: every pronoun, acronym and ID must resolve.
-4. For anything longer than a simple reply, read `references/types.md`. Then run the [lint](#lint).
+4. For anything longer than a simple reply, read `references/types.md`. Then run the [lint](#lint). Never clear a finding by turning a list into prose.
 
 ## Rules
 
