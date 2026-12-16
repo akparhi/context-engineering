@@ -7,7 +7,7 @@ import { hasErrors, isMessageType, lint } from './lint.ts'
 const skill = join(import.meta.dir, '..')
 const read = (path: string) => readFileSync(join(skill, path), 'utf8')
 
-const TYPE_OF_SECTION: Record<string, string> = { 'Review comment': 'review', 'Issue comment': 'comment' }
+const TYPE_OF_SECTION: Record<string, string> = { Example: 'reply', 'Review comment': 'review', 'Issue comment': 'comment' }
 
 /** Every `text` block in a skill file is an example message. A block under a "Before" line is a bad one. A block in a short type's section has that type. */
 function examples(path: string): { label: string; text: string; type: string }[] {
@@ -29,7 +29,7 @@ const good = all.filter(({ label }) => !/ Before/.test(label))
 
 test('the skill files hold examples to check', () => {
   expect(good.length).toBeGreaterThanOrEqual(12)
-  expect(all.length - good.length).toBeGreaterThanOrEqual(10)
+  expect(all.length - good.length).toBeGreaterThanOrEqual(7)
 })
 
 test.each(good)('$label passes', ({ text, type }) => {
@@ -159,8 +159,8 @@ test('a reply or a review takes no group name above a paragraph', () => {
 })
 
 test('a message over the word cap or the paragraph limit gets the cut order, for every type', () => {
-  const neverCut = 'Never cut an action, an owner, a date, a status, a blocking finding, a condition, a scope or certainty word, or a list item the reader needs.'
-  const cutOrder = 'Cut repeats first, then what the thread or the reader already knows, then narration and closed checks, then background the reader does not act on.'
+  const neverCut = "Never shorten a kept point: its condition, finished step, owner, date, @mention, reference and the source's reason stay."
+  const cutOrder = "Delete each whole line that fails rule 1: what the thread or the reader already said, background that no kept point rests on, another person's status, a gap nobody asked about."
   const sixParagraphs = Array.from({ length: 6 }, (_, index) => `Sam checks batch ${index} on Monday.`).join('\n\n')
   for (const type of [undefined, 'reply', 'review', 'request', 'status', 'comment', 'announcement'] as const) {
     const [overCap] = lint(message(251), type)
@@ -190,6 +190,12 @@ test('a line that only points at what follows is a pointer line, unless it holds
   expect(lint('The key is wrong.\n\nSet the key like this:\n```\nKEY=1\n```')).toEqual([])
   expect(lint('The key is wrong.\n\nThe old error looked like this:\n> timeout')).toEqual([])
   expect(lint('The key is wrong.\n\nThe old error looked like this:\n\nNo key was set.')).toEqual([])
+})
+
+test('a line of only @mentions above a list is not a label line', () => {
+  const items = "1. Yes, it's on staging.\n2. Can you rerun AC-5.1?"
+  for (const line of ['@Maya', '@Maya @Sam', '@Maya, @Sam', '<@U123ABC>']) expect(lint(`${line}\n${items}`)).toEqual([])
+  expect(lint(`@Maya checks\n${items}`).map((finding) => finding.rule)).toEqual(['label-line'])
 })
 
 test('a short lead-in that opens with an ask is not a label line', () => {

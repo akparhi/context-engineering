@@ -146,9 +146,9 @@ function sentencesOf(segments: Segment[]): Segment[] {
 
 /** A reply and a review never take a group name above a paragraph. */
 const isShortTurn = (type?: MessageType): boolean => type === 'reply' || type === 'review'
-/** What to do with a message that is over a limit. The limit starts the cutting and never forces a needed fact out. */
-const CUT_ORDER = 'Cut repeats first, then what the thread or the reader already knows, then narration and closed checks, then background the reader does not act on.'
-const NEVER_CUT = 'Never cut an action, an owner, a date, a status, a blocking finding, a condition, a scope or certainty word, or a list item the reader needs.'
+/** What to do with a message that is over a limit. The limit starts the cutting and never forces a needed point out. */
+const CUT_ORDER = "Delete each whole line that fails rule 1: what the thread or the reader already said, background that no kept point rests on, another person's status, a gap nobody asked about."
+const NEVER_CUT = "Never shorten a kept point: its condition, finished step, owner, date, @mention, reference and the source's reason stay."
 const SEND_AS_IS = 'If everything left is needed, send it as it is.'
 
 /** `thread` is the earlier messages of the thread that the message answers, never the message itself. With it, a line that repeats the thread is a finding. */
@@ -294,10 +294,12 @@ export function lint(text: string, type?: MessageType, thread?: string): Finding
     }
 
     const endsInColon = /:\s*$/.test(visible)
-    if ((endsInColon || aboveBullet) && countsItsList(visible)) {
+    if (MENTIONS_ONLY.test(visible)) {
+      // Rule 3 opens a reply with the @mention, so a line of mentions above a list is no lead-in.
+    } else if ((endsInColon || aboveBullet) && countsItsList(visible)) {
       error(line, 'count-lead', 'This line only counts the items below. The list stays a list, and only this line changes. Delete it, or name the items and what they share. A number that is a fact from the source stays: send the identical text again and it goes through.')
     } else if (opensParagraph && !ASK_OPENER.test(visible) && countWords(visible) <= MAX_LABEL_WORDS && (endsInColon || (aboveBullet && !/[.!?,;]\s*$/.test(visible)))) {
-      error(line, 'label-line', `Label line. The list below stays a list, and only this line changes. Delete it, or write a full lead-in sentence that says something the items do not, as in "Please check these with the vendor:". In a long post whose source has groups, write the source's group name in bold instead, at most ${MAX_GROUP_NAME_WORDS} words with no colon, directly above the list.`)
+      error(line, 'label-line', `Label line. The list below stays a list, and only this line changes. Delete it, or write a full lead-in sentence that says something the items do not, as in "Please check these with the vendor:". When the source has groups, write the source's group name in bold instead, at most ${MAX_GROUP_NAME_WORDS} words with no colon, directly above the list.`)
     } else if (POINTER.test(visible) && !ASK.test(visible) && leadsIntoList({ line, text: visible })) {
       warn(line, 'pointer-line', 'This line only points at the list below. Delete it, or say what the reader does with the list.')
     }
